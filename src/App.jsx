@@ -378,6 +378,42 @@ export default function App({ preselectedUser }) {
     }
   }
 
+  // Quita la puntuación del usuario y deja la película sin calificar.
+  // Devuelve true si se borró. Con .select() sabemos si realmente se borró
+  // una fila (si la base no lo permite, no da error: simplemente no borra nada).
+  async function deleteRating(movieId, userId) {
+    if (!userId) return false;
+    try {
+      const { data, error } = await supabase
+        .from("ratings")
+        .delete()
+        .eq("pelicula_id", movieId)
+        .eq("usuario_id", userId)
+        .select("usuario_id");
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error("La base de datos no permitió borrar la puntuación");
+      }
+
+      setMovies((prev) =>
+        prev.map((m) =>
+          m.id === movieId
+            ? {
+                ...m,
+                ratings: (m.ratings || []).filter(
+                  (r) => r.usuario_id !== userId,
+                ),
+              }
+            : m,
+        ),
+      );
+      return true;
+    } catch (err) {
+      console.error("Error al quitar la puntuación:", err);
+      return false;
+    }
+  }
+
   async function markAsRead(notificationId) {
     if (!currentUser?.id) return;
     try {
@@ -517,6 +553,7 @@ export default function App({ preselectedUser }) {
                 setIsEditModalOpen(true);
               }}
               updateRating={updateRating}
+              deleteRating={deleteRating}
             />
           ) : (
             <div className="text-center py-12">
