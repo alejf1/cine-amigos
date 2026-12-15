@@ -4,6 +4,7 @@ import MovieCard from "./MovieCard";
 export default function MovieGrid({
   movies,
   currentUser,
+  userNames,
   toggleView,
   onDelete,
   onEdit,
@@ -74,6 +75,7 @@ export default function MovieGrid({
               key={m.id}
               movie={m}
               currentUser={currentUser}
+              userNames={userNames}
               toggleView={toggleView}
               onDelete={onDelete}
               onEdit={onEdit}

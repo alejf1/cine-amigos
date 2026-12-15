@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabaseClient";
 import Navbar from "./components/Navbar";
 import MovieGrid from "./components/MovieGrid";
@@ -125,6 +125,13 @@ export default function App({ preselectedUser }) {
       setLoading(false);
     }
   }
+
+  // Diccionario id → nombre para mostrar quién cargó cada película
+  // y quién calificó, sin depender de que la consulta traiga el join
+  const userNames = useMemo(
+    () => Object.fromEntries(users.map((u) => [u.id, u.nombre])),
+    [users],
+  );
 
   // Filtrar películas según el estado de vista del usuario actual
   const filteredMovies = movies.filter((movie) => {
@@ -290,17 +297,20 @@ export default function App({ preselectedUser }) {
   async function updateRating(movieId, userId, rating) {
     if (!userId) return;
     try {
-      await supabase
+      const { error: upsertError } = await supabase
         .from("ratings")
         .upsert(
           { usuario_id: userId, pelicula_id: movieId, rating },
           { onConflict: "usuario_id,pelicula_id" },
         );
+      if (upsertError) throw upsertError;
 
-      const { data: allRatings } = await supabase
+      // Misma forma que en fetchAll: incluye el nombre de quien calificó
+      const { data: allRatings, error: ratingsError } = await supabase
         .from("ratings")
-        .select("*")
+        .select("*, usuarios(nombre)")
         .eq("pelicula_id", movieId);
+      if (ratingsError) throw ratingsError;
 
       setMovies((prev) =>
         prev.map((m) =>
@@ -430,6 +440,7 @@ export default function App({ preselectedUser }) {
             <MovieGrid
               movies={filteredMovies}
               currentUser={currentUser}
+              userNames={userNames}
               toggleView={toggleView}
               onDelete={deleteMovie}
               onEdit={(movie) => {

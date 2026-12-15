@@ -2,7 +2,8 @@ import { motion } from "framer-motion";
 import { TrashIcon, EyeIcon, EyeSlashIcon, PencilIcon, StarIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 
-export default function MovieCard({ movie, currentUser, toggleView, onDelete, onEdit, updateRating }) {
+export default function MovieCard({ movie, currentUser, userNames = {}, toggleView, onDelete, onEdit, updateRating }) {
+  const uploaderName = movie.agregado_por ? userNames[movie.agregado_por] : null;
   const vistasCount = (movie.vistas || []).filter(v => v.estado === "vista").length;
   const vistaUsuario = movie.vistas?.find(v => v.usuario_id === currentUser?.id)?.estado || "no vista";
   const userRating = movie.ratings?.find(r => r.usuario_id === currentUser?.id)?.rating;
@@ -103,6 +104,11 @@ export default function MovieCard({ movie, currentUser, toggleView, onDelete, on
               {movie.genero}
               {movie.anio ? ` · ${movie.anio}` : ""}
             </p>
+            {uploaderName && (
+              <p className="text-xs text-gray-400 mt-0.5">
+                Subida por <span className="font-medium text-gray-600">{uploaderName}</span>
+              </p>
+            )}
           </div>
 
           <div className="text-xs text-gray-400">
@@ -237,7 +243,7 @@ export default function MovieCard({ movie, currentUser, toggleView, onDelete, on
             <ul className="space-y-1 text-sm max-h-64 overflow-y-auto pr-1">
               {ratings.map((r) => (
                 <li key={r.usuario_id} className="flex justify-between">
-                  <span>{r.usuarios?.nombre || "Anónimo"}</span>
+                  <span>{r.usuarios?.nombre || userNames[r.usuario_id] || "Anónimo"}</span>
                   <span>{r.rating} ⭐</span>
                 </li>
               ))}
