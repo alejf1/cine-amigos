@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { TrashIcon, EyeIcon, EyeSlashIcon, PencilIcon, StarIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 
-export default function MovieCard({ movie, currentUser, userNames = {}, toggleView, onDelete, onEdit, updateRating }) {
+export default function MovieCard({ movie, rankPosition = null, currentUser, userNames = {}, toggleView, onDelete, onEdit, updateRating }) {
   const uploaderName = movie.agregado_por ? userNames[movie.agregado_por] : null;
   const vistasCount = (movie.vistas || []).filter(v => v.estado === "vista").length;
   const vistaUsuario = movie.vistas?.find(v => v.usuario_id === currentUser?.id)?.estado || "no vista";
@@ -61,6 +61,21 @@ export default function MovieCard({ movie, currentUser, userNames = {}, toggleVi
         className="aspect-[2/3] bg-gray-200 flex items-end cursor-pointer relative"
         onClick={() => setShowDetails(!showDetails)}
       >
+        {rankPosition && !showDetails && (
+          <div
+            className={`absolute top-2 left-2 z-10 min-w-[2rem] h-8 px-2 rounded-full flex items-center justify-center text-sm font-bold shadow-md ${
+              rankPosition === 1
+                ? "bg-yellow-400 text-yellow-900"
+                : rankPosition === 2
+                  ? "bg-gray-300 text-gray-800"
+                  : rankPosition === 3
+                    ? "bg-amber-600 text-white"
+                    : "bg-black/70 text-white"
+            }`}
+          >
+            #{rankPosition}
+          </div>
+        )}
         {movie.poster ? (
           <img src={movie.poster} alt={movie.titulo} className="w-full h-full object-cover" />
         ) : (
