@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Cine-Amigos · Historial de puntuaciones y permiso para quitar una
--- Ejecutar UNA sola vez en Supabase → SQL Editor → New query → Run.
+-- Aplicado el 15/12/2026 en Supabase (migración "historial_puntuaciones").
 -- =====================================================================
 
 -- 1. Tabla de historial.
