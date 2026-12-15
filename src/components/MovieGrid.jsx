@@ -4,32 +4,32 @@ import MovieCard from "./MovieCard";
 export default function MovieGrid({
   movies,
   currentUser,
+  userNames,
   toggleView,
   onDelete,
   onEdit,
   updateRating,
+  resetKey,
+  rankingMode = false,
 }) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const [requestedPage, setCurrentPage] = useState(1);
   const moviesPerPage = 12;
 
-  // Resetear a página 1 cada vez que cambie la lista de películas (filtro/búsqueda)
+  // Volver a la página 1 sólo cuando cambian el filtro o la búsqueda,
+  // no cada vez que se califica o se marca una película
   useEffect(() => {
     setCurrentPage(1);
-  }, [movies]); // ← importante: dependencia en movies
+  }, [resetKey]);
 
-  // Sort: no vistas primero, luego por cantidad de vistas ascendente
-  const sorted = [...movies].sort((a, b) => {
-    const aCount = (a.vistas || []).filter((v) => v.estado === "vista").length;
-    const bCount = (b.vistas || []).filter((v) => v.estado === "vista").length;
-
-    if (aCount === 0 && bCount !== 0) return -1;
-    if (bCount === 0 && aCount !== 0) return 1;
-    return aCount - bCount;
-  });
+  // El orden ya viene resuelto (y estable) desde App
+  const sorted = movies;
 
   // Paginación
   const totalMovies = sorted.length;
   const totalPages = Math.ceil(totalMovies / moviesPerPage);
+  // Si la lista se achica (por ejemplo, en "No vistas" al marcar una como vista),
+  // no quedarse en una página que ya no existe
+  const currentPage = Math.min(requestedPage, Math.max(totalPages, 1));
   const startIndex = (currentPage - 1) * moviesPerPage;
   const endIndex = startIndex + moviesPerPage;
   const paginatedMovies = sorted.slice(startIndex, endIndex);
@@ -62,18 +62,21 @@ export default function MovieGrid({
 
   return (
     <div id="movie-grid">
-      {paginatedMovies.length === 0 && movies.length > 0 ? (
+      {paginatedMovies.length === 0 ? (
         <div className="text-center py-12 text-gray-500">
-          No hay películas para mostrar en esta página (quizás por filtro o
-          búsqueda)
+          {rankingMode
+            ? "Todavía no hay películas con 2 o más votos."
+            : "No hay películas para mostrar con este filtro o búsqueda."}
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-          {paginatedMovies.map((m) => (
+          {paginatedMovies.map((m, i) => (
             <MovieCard
               key={m.id}
               movie={m}
+              rankPosition={rankingMode ? startIndex + i + 1 : null}
               currentUser={currentUser}
+              userNames={userNames}
               toggleView={toggleView}
               onDelete={onDelete}
               onEdit={onEdit}

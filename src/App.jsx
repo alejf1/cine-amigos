@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
 import Navbar from "./components/Navbar";
 import MovieGrid from "./components/MovieGrid";
@@ -7,6 +7,37 @@ import EditMovieModal from "./components/EditMovieModal";
 import UserStats from "./components/UserStats";
 import Leaderboard from "./components/Leaderboard";
 import RatingReminderModal from "./components/RatingReminderModal";
+import { useStableOrder } from "./hooks/useStableOrder";
+import { StarIcon } from "@heroicons/react/24/solid";
+
+const MIN_VOTOS_RANKING = 2;
+
+const contarVistas = (m) =>
+  (m.vistas || []).filter((v) => v.estado === "vista").length;
+
+const promedio = (m) => {
+  const ratings = m.ratings || [];
+  if (ratings.length === 0) return 0;
+  return ratings.reduce((sum, r) => sum + r.rating, 0) / ratings.length;
+};
+
+// Orden por defecto: primero las que nadie vio, luego las menos vistas
+function compararPorVistas(a, b) {
+  const aCount = contarVistas(a);
+  const bCount = contarVistas(b);
+  if (aCount === 0 && bCount !== 0) return -1;
+  if (bCount === 0 && aCount !== 0) return 1;
+  return aCount - bCount;
+}
+
+// Ranking: mayor promedio primero; si empatan, la que tiene más votos; luego por título
+function compararRanking(a, b) {
+  const diff = promedio(b) - promedio(a);
+  if (Math.abs(diff) > 1e-9) return diff;
+  const votos = (b.ratings?.length || 0) - (a.ratings?.length || 0);
+  if (votos !== 0) return votos;
+  return a.titulo.localeCompare(b.titulo);
+}
 
 export default function App({ preselectedUser }) {
   const [users, setUsers] = useState([]);
@@ -22,6 +53,8 @@ export default function App({ preselectedUser }) {
   const [showReminder, setShowReminder] = useState(false);
   const [pendingRatings, setPendingRatings] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const reminderShownRef = useRef(false);
+  const [orderVersion, setOrderVersion] = useState(0);
 
   // Carga inicial
   useEffect(() => {
@@ -40,7 +73,11 @@ export default function App({ preselectedUser }) {
       });
       if (pendientes.length > 0) {
         setPendingRatings(pendientes);
-        setShowReminder(true);
+        // Mostrar el recordatorio una sola vez por sesión, no después de cada voto
+        if (!reminderShownRef.current) {
+          reminderShownRef.current = true;
+          setShowReminder(true);
+        }
       } else {
         setPendingRatings([]);
         setShowReminder(false);
@@ -126,23 +163,49 @@ export default function App({ preselectedUser }) {
     }
   }
 
+  // Diccionario id → nombre para mostrar quién cargó cada película
+  // y quién calificó, sin depender de que la consulta traiga el join
+  const userNames = useMemo(
+    () => Object.fromEntries(users.map((u) => [u.id, u.nombre])),
+    [users],
+  );
+
   // Filtrar películas según el estado de vista del usuario actual
-  const filteredMovies = movies.filter((movie) => {
+  const matchesFilter = (movie) => {
     const vistaUsuario = movie.vistas?.find(
       (v) => v.usuario_id === currentUser?.id,
     )?.estado;
 
-    const matchesFilter =
+    const matchesEstado =
       filter === "all" ||
       (filter === "seen" && vistaUsuario === "vista") ||
-      (filter === "unseen" && vistaUsuario !== "vista");
+      (filter === "unseen" && vistaUsuario !== "vista") ||
+      (filter === "ranking" &&
+        (movie.ratings?.length || 0) >= MIN_VOTOS_RANKING);
 
     const matchesSearch = movie.titulo
       .toLowerCase()
       .includes(searchTerm.toLowerCase());
 
-    return matchesFilter && matchesSearch;
-  });
+    return matchesEstado && matchesSearch;
+  };
+
+  // El orden se fija al elegir filtro o buscar, y no cambia al votar o marcar.
+  // Tocar de nuevo el filtro activo vuelve a ordenar (por ejemplo, para
+  // actualizar el ranking después de votar).
+  const orderKey = `${filter}|${searchTerm}|${orderVersion}`;
+  const filteredMovies = useStableOrder(
+    movies,
+    matchesFilter,
+    filter === "ranking" ? compararRanking : compararPorVistas,
+    orderKey,
+    filter === "ranking",
+  );
+
+  function selectFilter(nuevo) {
+    setFilter(nuevo);
+    setOrderVersion((v) => v + 1);
+  }
 
   // -------------------------------
   // Funciones principales
@@ -290,17 +353,20 @@ export default function App({ preselectedUser }) {
   async function updateRating(movieId, userId, rating) {
     if (!userId) return;
     try {
-      await supabase
+      const { error: upsertError } = await supabase
         .from("ratings")
         .upsert(
           { usuario_id: userId, pelicula_id: movieId, rating },
           { onConflict: "usuario_id,pelicula_id" },
         );
+      if (upsertError) throw upsertError;
 
-      const { data: allRatings } = await supabase
+      // Misma forma que en fetchAll: incluye el nombre de quien calificó
+      const { data: allRatings, error: ratingsError } = await supabase
         .from("ratings")
-        .select("*")
+        .select("*, usuarios(nombre)")
         .eq("pelicula_id", movieId);
+      if (ratingsError) throw ratingsError;
 
       setMovies((prev) =>
         prev.map((m) =>
@@ -386,7 +452,7 @@ export default function App({ preselectedUser }) {
           {/* Filtros */}
           <div className="mt-4 flex flex-wrap gap-2 justify-center md:justify-start items-center">
             <button
-              onClick={() => setFilter("all")}
+              onClick={() => selectFilter("all")}
               className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 ${
                 filter === "all"
                   ? "bg-gray-200 text-gray-800"
@@ -396,7 +462,7 @@ export default function App({ preselectedUser }) {
               Todas
             </button>
             <button
-              onClick={() => setFilter("seen")}
+              onClick={() => selectFilter("seen")}
               className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 ${
                 filter === "seen"
                   ? "bg-green-600 text-white"
@@ -406,7 +472,7 @@ export default function App({ preselectedUser }) {
               Vistas
             </button>
             <button
-              onClick={() => setFilter("unseen")}
+              onClick={() => selectFilter("unseen")}
               className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 ${
                 filter === "unseen"
                   ? "bg-red-500 text-white"
@@ -414,6 +480,17 @@ export default function App({ preselectedUser }) {
               }`}
             >
               No vistas
+            </button>
+            <button
+              onClick={() => selectFilter("ranking")}
+              title={`Películas con ${MIN_VOTOS_RANKING} o más votos, ordenadas por promedio`}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-1 ${
+                filter === "ranking"
+                  ? "bg-amber-500 text-white"
+                  : "bg-amber-100 text-amber-700 hover:bg-amber-200"
+              }`}
+            >
+              <StarIcon className="w-4 h-4" /> Mejor valoradas
             </button>
             <input
               type="text"
@@ -430,6 +507,9 @@ export default function App({ preselectedUser }) {
             <MovieGrid
               movies={filteredMovies}
               currentUser={currentUser}
+              userNames={userNames}
+              resetKey={orderKey}
+              rankingMode={filter === "ranking"}
               toggleView={toggleView}
               onDelete={deleteMovie}
               onEdit={(movie) => {
