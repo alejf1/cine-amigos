@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
 import Navbar from "./components/Navbar";
 import MovieGrid from "./components/MovieGrid";
@@ -22,6 +22,7 @@ export default function App({ preselectedUser }) {
   const [showReminder, setShowReminder] = useState(false);
   const [pendingRatings, setPendingRatings] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const reminderShownRef = useRef(false);
 
   // Carga inicial
   useEffect(() => {
@@ -40,7 +41,11 @@ export default function App({ preselectedUser }) {
       });
       if (pendientes.length > 0) {
         setPendingRatings(pendientes);
-        setShowReminder(true);
+        // Mostrar el recordatorio una sola vez por sesión, no después de cada voto
+        if (!reminderShownRef.current) {
+          reminderShownRef.current = true;
+          setShowReminder(true);
+        }
       } else {
         setPendingRatings([]);
         setShowReminder(false);
@@ -441,6 +446,7 @@ export default function App({ preselectedUser }) {
               movies={filteredMovies}
               currentUser={currentUser}
               userNames={userNames}
+              resetKey={`${filter}|${searchTerm}`}
               toggleView={toggleView}
               onDelete={deleteMovie}
               onEdit={(movie) => {

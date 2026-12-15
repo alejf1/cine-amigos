@@ -9,14 +9,16 @@ export default function MovieGrid({
   onDelete,
   onEdit,
   updateRating,
+  resetKey,
 }) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const [requestedPage, setCurrentPage] = useState(1);
   const moviesPerPage = 12;
 
-  // Resetear a página 1 cada vez que cambie la lista de películas (filtro/búsqueda)
+  // Volver a la página 1 sólo cuando cambian el filtro o la búsqueda,
+  // no cada vez que se califica o se marca una película
   useEffect(() => {
     setCurrentPage(1);
-  }, [movies]); // ← importante: dependencia en movies
+  }, [resetKey]);
 
   // Sort: no vistas primero, luego por cantidad de vistas ascendente
   const sorted = [...movies].sort((a, b) => {
@@ -31,6 +33,9 @@ export default function MovieGrid({
   // Paginación
   const totalMovies = sorted.length;
   const totalPages = Math.ceil(totalMovies / moviesPerPage);
+  // Si la lista se achica (por ejemplo, en "No vistas" al marcar una como vista),
+  // no quedarse en una página que ya no existe
+  const currentPage = Math.min(requestedPage, Math.max(totalPages, 1));
   const startIndex = (currentPage - 1) * moviesPerPage;
   const endIndex = startIndex + moviesPerPage;
   const paginatedMovies = sorted.slice(startIndex, endIndex);
