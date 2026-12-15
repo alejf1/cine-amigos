@@ -9,6 +9,7 @@ export default function MovieGrid({
   onDelete,
   onEdit,
   updateRating,
+  deleteRating,
   resetKey,
   rankingMode = false,
 }) {
@@ -81,6 +82,7 @@ export default function MovieGrid({
               onDelete={onDelete}
               onEdit={onEdit}
               updateRating={updateRating}
+              deleteRating={deleteRating}
             />
           ))}
         </div>

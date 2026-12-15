@@ -1,8 +1,9 @@
 import { motion } from "framer-motion";
-import { TrashIcon, EyeIcon, EyeSlashIcon, PencilIcon, StarIcon } from "@heroicons/react/24/outline";
-import { useState } from "react";
+import { TrashIcon, EyeIcon, EyeSlashIcon, PencilIcon, StarIcon, XMarkIcon, ClockIcon } from "@heroicons/react/24/outline";
+import { useCallback, useState } from "react";
+import RatingHistoryModal from "./RatingHistoryModal";
 
-export default function MovieCard({ movie, rankPosition = null, currentUser, userNames = {}, toggleView, onDelete, onEdit, updateRating }) {
+export default function MovieCard({ movie, rankPosition = null, currentUser, userNames = {}, toggleView, onDelete, onEdit, updateRating, deleteRating }) {
   const uploaderName = movie.agregado_por ? userNames[movie.agregado_por] : null;
   const vistasCount = (movie.vistas || []).filter(v => v.estado === "vista").length;
   const vistaUsuario = movie.vistas?.find(v => v.usuario_id === currentUser?.id)?.estado || "no vista";
@@ -40,6 +41,27 @@ export default function MovieCard({ movie, rankPosition = null, currentUser, use
       console.error('Error al guardar la calificación:', error);
       alert('Hubo un error al guardar tu calificación. Intentá de nuevo.');
     }
+  };
+
+  const [showHistory, setShowHistory] = useState(false);
+  const [quitando, setQuitando] = useState(false);
+  const closeHistory = useCallback(() => setShowHistory(false), []);
+
+  // Deshacer: deja la película sin puntuar. Se puede recuperar desde el historial.
+  const handleRemoveRating = async () => {
+    if (!deleteRating || quitando) return;
+    setQuitando(true);
+    const ok = await deleteRating(movie.id, currentUser.id);
+    setQuitando(false);
+    if (!ok) {
+      alert("No se pudo quitar la puntuación. Probá de nuevo en un rato.");
+    }
+  };
+
+  // Restaurar desde el historial: sin pedir confirmación, porque el cambio
+  // también queda registrado y se puede volver atrás.
+  const handleRestore = async (valor) => {
+    await updateRating(movie.id, currentUser.id, valor);
   };
 
   const ratings = movie.ratings || [];
@@ -223,6 +245,29 @@ export default function MovieCard({ movie, rankPosition = null, currentUser, use
             </div>
           </div>
 
+          {(userRating > 0 || vistaUsuario === "vista") && (
+            <div className="flex justify-center items-center gap-3 text-xs pb-1">
+              {userRating > 0 && (
+                <button
+                  onClick={handleRemoveRating}
+                  disabled={quitando}
+                  className="flex items-center gap-0.5 text-gray-500 hover:text-red-600 disabled:opacity-50 py-1"
+                  title="Quitar tu puntuación y dejar la película sin puntuar"
+                >
+                  <XMarkIcon className="w-3.5 h-3.5" />
+                  {quitando ? "Quitando…" : "Quitar puntuación"}
+                </button>
+              )}
+              <button
+                onClick={() => setShowHistory(true)}
+                className="flex items-center gap-0.5 text-gray-500 hover:text-blue-600 py-1"
+                title="Ver tus puntuaciones anteriores"
+              >
+                <ClockIcon className="w-3.5 h-3.5" /> Historial
+              </button>
+            </div>
+          )}
+
           {ratingsCount >= 2 && (
             <div className="flex justify-center items-center text-xs text-gray-500">
               <div className="flex items-center gap-1">
@@ -249,6 +294,16 @@ export default function MovieCard({ movie, rankPosition = null, currentUser, use
           )}
         </div>
       </div>
+
+      {showHistory && (
+        <RatingHistoryModal
+          movie={movie}
+          userId={currentUser?.id}
+          currentRating={userRating}
+          onRestore={handleRestore}
+          onClose={closeHistory}
+        />
+      )}
 
       {/* Modal de calificaciones */}
       {showRatingsModal && (
