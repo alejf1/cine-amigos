@@ -14,8 +14,9 @@ import { BookmarkIcon as BookmarkSolid, StarIcon } from "@heroicons/react/24/sol
 import StarRating from "./StarRating";
 import RatingHistory from "./RatingHistory";
 import Comments from "./Comments";
+import MiniPoster from "./MiniPoster";
 import { generosDe, formatearDuracion } from "../lib/generos";
-import { promedio, ratingDe, vio, quiereVer } from "../lib/stats";
+import { promedio, ratingDe, vio, quiereVer, delMismoDirector, recomendacionPorDirector } from "../lib/stats";
 
 function fecha(iso) {
   return iso ? new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" }) : null;
@@ -40,8 +41,11 @@ export default function MovieDetail({
   onEdit,
   onDelete,
   onCommentsCountChange,
+  movies = [],
+  onOpenMovie,
 }) {
   const [verHistorial, setVerHistorial] = useState(false);
+  const [recienPuntuada, setRecienPuntuada] = useState(false);
   const [quitando, setQuitando] = useState(false);
 
   if (!movie) return null;
@@ -55,6 +59,8 @@ export default function MovieDetail({
   const prom = promedio(movie);
   const generos = generosDe(movie);
   const meta = [movie.anio, formatearDuracion(movie.duracion)].filter(Boolean).join(" · ");
+  const mismoDirector = delMismoDirector(movie, movies);
+  const recomendada = miRating >= 4 ? recomendacionPorDirector(movie, movies, uid) : null;
   const trailer = `https://www.youtube.com/results?search_query=${encodeURIComponent(
     `${movie.titulo} ${movie.anio || ""} trailer`,
   )}`;
@@ -68,6 +74,7 @@ export default function MovieDetail({
       if (!ok) return;
     }
     await updateRating(movie.id, uid, n);
+    setRecienPuntuada(n >= 4);
   }
 
   async function quitar() {
@@ -204,6 +211,16 @@ export default function MovieDetail({
                       onRestore={(n) => updateRating(movie.id, uid, n)}
                     />
                   )}
+                  {recomendada && (
+                    <Recomendacion
+                      movie={movie}
+                      recomendada={recomendada}
+                      destacada={recienPuntuada}
+                      enLista={quiereVer(recomendada, uid)}
+                      onOpen={() => onOpenMovie?.(recomendada)}
+                      onQuiero={() => toggleWatchlist(recomendada.id)}
+                    />
+                  )}
                 </section>
 
                 {/* Lo que opina el grupo */}
@@ -266,6 +283,39 @@ export default function MovieDetail({
                   </a>
                 </section>
 
+                {mismoDirector.length > 0 && (
+                  <section>
+                    <h3 className="font-semibold">Del mismo director</h3>
+                    <p className="text-xs text-gray-500 mb-2">Otras películas de {movie.director} en la colección.</p>
+                    <div className="-mx-4 px-4 md:mx-0 md:px-0 overflow-x-auto no-scrollbar">
+                      <div className="flex gap-3">
+                        {mismoDirector.map((m) => {
+                          const v = vio(m, uid);
+                          const q = quiereVer(m, uid);
+                          const r = ratingDe(m, uid);
+                          return (
+                            <MiniPoster key={m.id} movie={m} onOpen={() => onOpenMovie?.(m)} className="w-24">
+                              <div className="text-[11px] mt-0.5">
+                                {r ? (
+                                  <span className="text-gray-600 flex items-center gap-0.5">
+                                    Le pusiste {r} <StarIcon className="w-3 h-3 text-yellow-400" />
+                                  </span>
+                                ) : v ? (
+                                  <span className="text-green-700">La viste</span>
+                                ) : q ? (
+                                  <span className="text-blue-600">En tu lista</span>
+                                ) : (
+                                  <span className="text-gray-400">{m.anio || "No la viste"}</span>
+                                )}
+                              </div>
+                            </MiniPoster>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </section>
+                )}
+
                 <Comments
                   movieId={movie.id}
                   currentUser={currentUser}
@@ -320,6 +370,46 @@ function Datos({ meta, movie, generos, userNames }) {
           {movie.created_at && ` el ${fecha(movie.created_at)}`}
         </p>
       )}
+    </div>
+  );
+}
+
+/** "¿Te gustó X? Entonces mirá Y", otra película del mismo director. */
+function Recomendacion({ movie, recomendada, destacada, enLista, onOpen, onQuiero }) {
+  return (
+    <div
+      className={`mt-3 rounded-xl border p-3 flex gap-3 items-start transition ${
+        destacada ? "border-amber-300 bg-amber-50 ring-2 ring-amber-200" : "border-gray-200 bg-gray-50"
+      }`}
+      role="status"
+    >
+      <button onClick={onOpen} className="w-16 shrink-0 aspect-[2/3] rounded-md overflow-hidden bg-gray-200 shadow-sm" aria-label={`Abrir ficha de ${recomendada.titulo}`}>
+        {recomendada.poster && <img src={recomendada.poster} alt="" className="w-full h-full object-cover" />}
+      </button>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm leading-snug">
+          ¿Te gustó <strong>«{movie.titulo}»</strong>? Entonces mirá <strong>«{recomendada.titulo}»</strong>, otra
+          película de {movie.director}.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            onClick={onOpen}
+            className="min-h-[40px] px-3 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
+          >
+            Ver ficha
+          </button>
+          <button
+            onClick={onQuiero}
+            aria-pressed={enLista}
+            className={`min-h-[40px] px-3 rounded-md text-sm font-medium flex items-center gap-1.5 ${
+              enLista ? "bg-blue-100 text-blue-700" : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-100"
+            }`}
+          >
+            {enLista ? <BookmarkSolid className="w-4 h-4" /> : <BookmarkIcon className="w-4 h-4" />}
+            {enLista ? "En tu lista" : "Quiero verla"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

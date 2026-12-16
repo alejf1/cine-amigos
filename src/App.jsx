@@ -593,6 +593,8 @@ export default function App({ preselectedUser }) {
         }}
         onDelete={deleteMovie}
         onCommentsCountChange={onCommentsCountChange}
+        movies={movies}
+        onOpenMovie={(m) => abrirFicha(m.id, { reemplazar: true })}
       />
 
       <AddMovieModal open={isAddModalOpen} setOpen={setIsAddModalOpen} addMovie={addMovie} />

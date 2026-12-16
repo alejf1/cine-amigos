@@ -207,3 +207,42 @@ export function sugerencias(movies, elegidos, { genero = "", duracionMax = 0 } =
     })
     .sort((a, b) => b.puntaje - a.puntaje || a.movie.titulo.localeCompare(b.movie.titulo));
 }
+
+// --- Del mismo director ---
+
+// "Kōji Shiraishi" y "Koji  Shiraishi" cuentan como el mismo director
+export function normalizarNombre(nombre) {
+  return (nombre || "")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+const SIN_DIRECTOR = new Set(["", "desconocido"]);
+
+/** Otras películas de la colección con el mismo director. */
+export function delMismoDirector(movie, movies) {
+  const clave = normalizarNombre(movie?.director);
+  if (SIN_DIRECTOR.has(clave)) return [];
+  return movies
+    .filter((m) => m.id !== movie.id && normalizarNombre(m.director) === clave)
+    .sort((a, b) => (b.anio || 0) - (a.anio || 0));
+}
+
+/**
+ * La mejor película del mismo director que el usuario todavía no vio:
+ * primero las que tiene en "Quiero verla", después las mejor votadas por el grupo.
+ */
+export function recomendacionPorDirector(movie, movies, userId) {
+  const candidatas = delMismoDirector(movie, movies).filter((m) => !vio(m, userId));
+  if (!candidatas.length) return null;
+  return [...candidatas].sort(
+    (a, b) =>
+      quiereVer(b, userId) - quiereVer(a, userId) ||
+      (b.ratings?.length > 0) - (a.ratings?.length > 0) ||
+      promedio(b) - promedio(a) ||
+      (b.ratings?.length || 0) - (a.ratings?.length || 0) ||
+      a.titulo.localeCompare(b.titulo),
+  )[0];
+}

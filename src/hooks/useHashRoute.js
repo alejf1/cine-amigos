@@ -30,9 +30,16 @@ export function useHashRoute() {
     window.scrollTo({ top: 0 });
   }, []);
 
-  const abrirFicha = useCallback((movieId) => {
-    fichaAbiertaAca.current = true;
-    window.location.hash = `#/${leer().seccion}/p/${encodeURIComponent(movieId)}`;
+  // reemplazar: al pasar de una ficha a otra (por ejemplo, "Del mismo director")
+  // no se suma un paso al historial, así "atrás" o la X cierran la ficha directamente
+  const abrirFicha = useCallback((movieId, { reemplazar = false } = {}) => {
+    const destino = `#/${leer().seccion}/p/${encodeURIComponent(movieId)}`;
+    if (reemplazar) {
+      window.location.replace(destino);
+    } else {
+      fichaAbiertaAca.current = true;
+      window.location.hash = destino;
+    }
   }, []);
 
   const cerrarFicha = useCallback(() => {
