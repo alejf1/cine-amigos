@@ -1,5 +1,5 @@
--- PENDIENTE: no aplicado todavía (requiere confirmación del dueño).
--- Borra todos los días las notificaciones leídas de más de 90 días
+-- Aplicado el 15/12/2026 en Supabase (migración "limpieza_notificaciones").
+-- Todos los días a las 06:15 (hora argentina) borra las notificaciones leídas de más de 90 días
 -- y cualquier notificación de más de un año. La primera vez borraría ~751 de 1.142.
 create extension if not exists pg_cron;
 
