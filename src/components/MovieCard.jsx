@@ -2,8 +2,9 @@ import { motion } from "framer-motion";
 import { TrashIcon, EyeIcon, EyeSlashIcon, PencilIcon, StarIcon, XMarkIcon, ClockIcon } from "@heroicons/react/24/outline";
 import { useCallback, useState } from "react";
 import RatingHistoryModal from "./RatingHistoryModal";
+import WatchProviders from "./WatchProviders";
 
-export default function MovieCard({ movie, rankPosition = null, currentUser, userNames = {}, toggleView, onDelete, onEdit, updateRating, deleteRating }) {
+export default function MovieCard({ movie, rankPosition = null, currentUser, userNames = {}, toggleView, onDelete, onEdit, updateRating, deleteRating, saveTmdbId }) {
   const uploaderName = movie.agregado_por ? userNames[movie.agregado_por] : null;
   const vistasCount = (movie.vistas || []).filter(v => v.estado === "vista").length;
   const vistaUsuario = movie.vistas?.find(v => v.usuario_id === currentUser?.id)?.estado || "no vista";
@@ -123,8 +124,12 @@ export default function MovieCard({ movie, rankPosition = null, currentUser, use
                 <strong>Duración:</strong> {movie.duracion ? `${movie.duracion} min` : 'N/A'}
               </p>
             </div>
-            {/* Sección con scroll: Sinopsis */}
+            {/* Sección con scroll: Dónde verla y Sinopsis */}
             <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+              <WatchProviders
+                movie={movie}
+                onTmdbIdFound={(tmdbId) => saveTmdbId?.(movie.id, tmdbId)}
+              />
               <p className="text-sm">
                 <strong>Sinopsis:</strong> {movie.sinopsis || 'Sin sinopsis disponible'}
               </p>

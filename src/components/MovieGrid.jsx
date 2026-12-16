@@ -10,6 +10,7 @@ export default function MovieGrid({
   onEdit,
   updateRating,
   deleteRating,
+  saveTmdbId,
   resetKey,
   rankingMode = false,
 }) {
@@ -83,6 +84,7 @@ export default function MovieGrid({
               onEdit={onEdit}
               updateRating={updateRating}
               deleteRating={deleteRating}
+              saveTmdbId={saveTmdbId}
             />
           ))}
         </div>

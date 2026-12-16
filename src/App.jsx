@@ -44,6 +44,7 @@ export default function App({ preselectedUser }) {
   const [currentUser, setCurrentUser] = useState(preselectedUser || null);
   const [movies, setMovies] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [unreadTotal, setUnreadTotal] = useState(0);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [movieToEdit, setMovieToEdit] = useState(null);
@@ -100,6 +101,7 @@ export default function App({ preselectedUser }) {
           },
           (payload) => {
             setNotifications((prev) => [payload.new, ...prev]);
+            if (!payload.new?.leida) setUnreadTotal((n) => n + 1);
           },
         )
         .subscribe();
@@ -146,6 +148,15 @@ export default function App({ preselectedUser }) {
           .limit(20);
         if (notifError) throw notifError;
         notifs = notifData || [];
+
+        // Total real de no leídas (la lista sólo trae las 20 más recientes)
+        const { count, error: countError } = await supabase
+          .from("notificaciones")
+          .select("id", { count: "exact", head: true })
+          .eq("usuario_id", currentUser.id)
+          .not("leida", "is", true);
+        if (countError) throw countError;
+        setUnreadTotal(count || 0);
       }
 
       setUsers(usuarios || []);
@@ -325,6 +336,15 @@ export default function App({ preselectedUser }) {
   async function updateMovie(movieId, updatedMovie) {
     if (!currentUser?.id) return false;
     try {
+      // Si cambió el título o el año, puede ser otra película:
+      // se borra el ID de TMDB para que se vuelva a buscar
+      const anterior = movies.find((m) => m.id === movieId);
+      const cambioPelicula =
+        anterior &&
+        (anterior.titulo !== updatedMovie.titulo ||
+          (anterior.anio ?? null) !== (updatedMovie.anio ?? null));
+      const extra = cambioPelicula ? { tmdb_id: null } : {};
+
       const { error } = await supabase
         .from("peliculas")
         .update({
@@ -335,12 +355,15 @@ export default function App({ preselectedUser }) {
           sinopsis: updatedMovie.sinopsis,
           duracion: updatedMovie.duracion,
           director: updatedMovie.director,
+          ...extra,
         })
         .eq("id", movieId)
         .eq("agregado_por", currentUser.id);
       if (error) throw error;
       setMovies((prev) =>
-        prev.map((m) => (m.id === movieId ? { ...m, ...updatedMovie } : m)),
+        prev.map((m) =>
+          m.id === movieId ? { ...m, ...updatedMovie, ...extra } : m,
+        ),
       );
       setIsEditModalOpen(false);
       return true;
@@ -417,18 +440,55 @@ export default function App({ preselectedUser }) {
   async function markAsRead(notificationId) {
     if (!currentUser?.id) return;
     try {
-      await supabase
+      const { error } = await supabase
         .from("notificaciones")
         .update({ leida: true })
         .eq("id", notificationId)
         .eq("usuario_id", currentUser.id);
+      if (error) throw error;
 
       setNotifications((prev) =>
         prev.map((n) => (n.id === notificationId ? { ...n, leida: true } : n)),
       );
+      setUnreadTotal((n) => Math.max(0, n - 1));
     } catch (err) {
       console.error("Error al marcar notificación como leída:", err);
     }
+  }
+
+  // Marca como leídas TODAS las del usuario en la base,
+  // no sólo las 20 que se muestran en la lista
+  async function markAllAsRead() {
+    if (!currentUser?.id) return false;
+    try {
+      const { error } = await supabase
+        .from("notificaciones")
+        .update({ leida: true })
+        .eq("usuario_id", currentUser.id)
+        .not("leida", "is", true);
+      if (error) throw error;
+
+      setNotifications((prev) => prev.map((n) => ({ ...n, leida: true })));
+      setUnreadTotal(0);
+      return true;
+    } catch (err) {
+      console.error("Error al marcar todas como leídas:", err);
+      return false;
+    }
+  }
+
+  // Guarda el ID de TMDB que se encontró al abrir la ficha, para no
+  // tener que buscarlo de nuevo la próxima vez (ni en otros dispositivos)
+  async function saveTmdbId(movieId, tmdbId) {
+    setMovies((prev) =>
+      prev.map((m) => (m.id === movieId ? { ...m, tmdb_id: tmdbId } : m)),
+    );
+    const { error } = await supabase
+      .from("peliculas")
+      .update({ tmdb_id: tmdbId })
+      .eq("id", movieId)
+      .is("tmdb_id", null);
+    if (error) console.error("Error al guardar tmdb_id:", error);
   }
 
   const [savingRatings, setSavingRatings] = useState({});
@@ -472,6 +532,8 @@ export default function App({ preselectedUser }) {
         onOpenAdd={() => setIsAddModalOpen(true)}
         notifications={notifications}
         markAsRead={markAsRead}
+        markAllAsRead={markAllAsRead}
+        unreadTotal={unreadTotal}
       />
       <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
         <section className="mb-6">
@@ -554,6 +616,7 @@ export default function App({ preselectedUser }) {
               }}
               updateRating={updateRating}
               deleteRating={deleteRating}
+              saveTmdbId={saveTmdbId}
             />
           ) : (
             <div className="text-center py-12">
