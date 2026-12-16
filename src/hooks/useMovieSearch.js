@@ -107,8 +107,8 @@ export function useMovieSearch(titulo, isSelecting = false, setIsSelecting) {
         `https://api.themoviedb.org/3/movie/${movieId}/credits?api_key=${apiKey}&language=es-ES`
       );
       const credits = await creditsResponse.json();
-      const director = credits.crew?.find(person => person.job === 'Director')?.name || 'Desconocido';
-      setDirector(director);
+      const persona = credits.crew?.find(person => person.job === 'Director');
+      setDirector(persona ? await nombreEnLetrasLatinas(persona, apiKey) : 'Desconocido');
 
     } catch (error) {
       console.error('Error fetching detalles de película:', error);
@@ -124,6 +124,26 @@ export function useMovieSearch(titulo, isSelecting = false, setIsSelecting) {
     searchLoading,
     handleSuggestionSelect
   };
+}
+
+// Letras latinas, con tildes y signos habituales en nombres (Kōji, Satō, Na Hong-jin)
+const SOLO_LATINO = /^[\p{Script=Latin}\s.'’-]+$/u;
+
+/**
+ * TMDB a veces guarda el nombre del director en su alfabeto original
+ * (白石晃士, 나홍진). Para poder relacionar sus películas, se busca una
+ * versión en letras latinas entre sus otros nombres conocidos.
+ */
+export async function nombreEnLetrasLatinas(persona, apiKey) {
+  if (SOLO_LATINO.test(persona.name)) return persona.name;
+  try {
+    const res = await fetch(`https://api.themoviedb.org/3/person/${persona.id}?api_key=${apiKey}&language=en-US`);
+    const data = await res.json();
+    const candidatos = [data.name, ...(data.also_known_as || [])].filter(Boolean);
+    return candidatos.find((n) => SOLO_LATINO.test(n)) || persona.name;
+  } catch {
+    return persona.name;
+  }
 }
 
 export function getGenreName(id) {
