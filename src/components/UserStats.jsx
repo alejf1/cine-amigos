@@ -25,10 +25,10 @@ export default function UserStats({ user, movies }) {
   }).length;
 
   return (
-    <div className="bg-white p-3 rounded-md shadow-sm text-right">
+    <div className="bg-white p-3 rounded-xl shadow-sm md:text-right md:min-w-[11rem]">
       <div className="text-xs text-gray-500">Progreso</div>
       <div className="text-sm font-semibold">{vistas} / {total} · {porcentaje}%</div>
-      <div className="w-40 bg-gray-200 h-2 rounded mt-2">
+      <div className="w-full md:w-40 bg-gray-200 h-2 rounded mt-2">
         <div className="h-2 bg-green-500 rounded" style={{ width: `${porcentaje}%` }} />
       </div>
       
@@ -36,7 +36,7 @@ export default function UserStats({ user, movies }) {
       {ratingsCount > 0 && (
         <div className="mt-2 pt-2 border-t border-gray-100">
           <div className="text-xs text-gray-500">Promedio</div>
-          <div className="text-sm font-semibold flex items-center justify-end gap-1">
+          <div className="text-sm font-semibold flex items-center md:justify-end gap-1">
             <StarIcon className="w-4 h-4 text-yellow-400 fill-current" />
             {avgRating} ({ratingsCount})
           </div>
@@ -45,9 +45,9 @@ export default function UserStats({ user, movies }) {
 
       {/* ← NUEVO: Indicador de pendientes */}
       {pendingToRateCount > 0 && (
-        <div className="mt-2 pt-2 border-t border-gray-100 text-xs text-right">
+        <div className="mt-2 pt-2 border-t border-gray-100 text-xs md:text-right">
           <div className="text-xs text-gray-500">Pendientes</div>
-          <div className="text-sm font-semibold text-right">
+          <div className="text-sm font-semibold md:text-right">
             {pendingToRateCount} sin calificar
           </div>
         </div>

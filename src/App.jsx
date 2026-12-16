@@ -1,19 +1,39 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
 import Navbar from "./components/Navbar";
+import { BottomNav } from "./components/SectionNav";
 import MovieGrid from "./components/MovieGrid";
+import MovieFilters from "./components/MovieFilters";
+import MovieDetail from "./components/MovieDetail";
 import AddMovieModal from "./components/AddMovieModal";
 import EditMovieModal from "./components/EditMovieModal";
 import UserStats from "./components/UserStats";
-import Leaderboard from "./components/Leaderboard";
 import RatingReminderModal from "./components/RatingReminderModal";
+import WhatToWatch from "./components/WhatToWatch";
+import GroupView from "./components/GroupView";
+import YearInReview from "./components/YearInReview";
 import { useStableOrder } from "./hooks/useStableOrder";
-import { StarIcon } from "@heroicons/react/24/solid";
+import { useHashRoute } from "./hooks/useHashRoute";
+import { generosDe, generosDisponibles } from "./lib/generos";
 
 const MIN_VOTOS_RANKING = 2;
 
-const contarVistas = (m) =>
-  (m.vistas || []).filter((v) => v.estado === "vista").length;
+// Lo que se trae de cada película. La relación con usuarios se indica
+// explícitamente para que no haya ambigüedad con las tablas intermedias.
+const SELECT_PELICULA =
+  "*, vistas(*), ratings(*, usuarios!ratings_usuario_id_fkey(nombre)), quiero_ver(usuario_id), comentarios(count)";
+
+function normalizar(p) {
+  return {
+    ...p,
+    vistas: p.vistas || [],
+    ratings: p.ratings || [],
+    quiero_ver: (p.quiero_ver || []).map((q) => q.usuario_id),
+    comentariosCount: p.comentarios?.[0]?.count || 0,
+  };
+}
+
+const contarVistas = (m) => (m.vistas || []).filter((v) => v.estado === "vista").length;
 
 const promedio = (m) => {
   const ratings = m.ratings || [];
@@ -39,6 +59,17 @@ function compararRanking(a, b) {
   return a.titulo.localeCompare(b.titulo);
 }
 
+const COMPARADORES = {
+  sugerido: compararPorVistas,
+  recientes: (a, b) =>
+    (b.created_at ? Date.parse(b.created_at) : 0) - (a.created_at ? Date.parse(a.created_at) : 0),
+  // Las que tienen votos primero, de mayor a menor promedio
+  promedio: (a, b) => (b.ratings.length > 0) - (a.ratings.length > 0) || compararRanking(a, b),
+  // Las que no tienen duración cargada van al final
+  cortas: (a, b) => (a.duracion || 9999) - (b.duracion || 9999),
+  titulo: (a, b) => a.titulo.localeCompare(b.titulo, "es"),
+};
+
 export default function App({ preselectedUser }) {
   const [users, setUsers] = useState([]);
   const [currentUser, setCurrentUser] = useState(preselectedUser || null);
@@ -49,25 +80,28 @@ export default function App({ preselectedUser }) {
   const [movieToEdit, setMovieToEdit] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [filter, setFilter] = useState("all"); // 'all', 'seen', 'unseen'
+  const [filter, setFilter] = useState("all"); // all | seen | unseen | watchlist | ranking
+  const [genero, setGenero] = useState("");
+  const [orden, setOrden] = useState("sugerido");
   const [showReminder, setShowReminder] = useState(false);
   const [pendingRatings, setPendingRatings] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const reminderShownRef = useRef(false);
   const [orderVersion, setOrderVersion] = useState(0);
 
+  const { seccion, fichaId, irA, abrirFicha, cerrarFicha } = useHashRoute();
+
   // Carga inicial
   useEffect(() => {
     fetchAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Revisa si hay películas vistas pero sin calificación
   useEffect(() => {
     if (currentUser && movies.length > 0) {
       const pendientes = movies.filter((m) => {
-        const vista = m.vistas?.find(
-          (v) => v.usuario_id === currentUser.id && v.estado === "vista",
-        );
+        const vista = m.vistas?.find((v) => v.usuario_id === currentUser.id && v.estado === "vista");
         const rating = m.ratings?.find((r) => r.usuario_id === currentUser.id);
         return vista && !rating;
       });
@@ -115,26 +149,18 @@ export default function App({ preselectedUser }) {
       setLoading(true);
       setError(null);
 
+      // Sólo lo necesario: nunca el PIN de los demás
       const { data: usuarios, error: userError } = await supabase
         .from("usuarios")
-        .select("*")
+        .select("id, nombre, avatar")
         .order("nombre");
       if (userError) throw userError;
 
       const { data: peliculas, error: movieError } = await supabase
         .from("peliculas")
-        .select(
-          "*, vistas(*), ratings(*, usuarios(nombre)), sinopsis, duracion, director",
-        )
+        .select(SELECT_PELICULA)
         .order("titulo");
       if (movieError) throw movieError;
-
-      const normalizedMovies =
-        peliculas?.map((p) => ({
-          ...p,
-          vistas: p.vistas || [],
-          ratings: p.ratings || [],
-        })) || [];
 
       let notifs = [];
       if (currentUser?.id) {
@@ -149,7 +175,7 @@ export default function App({ preselectedUser }) {
       }
 
       setUsers(usuarios || []);
-      setMovies(normalizedMovies);
+      setMovies((peliculas || []).map(normalizar));
       setNotifications(notifs);
 
       if (!currentUser && usuarios?.length > 0) {
@@ -163,41 +189,44 @@ export default function App({ preselectedUser }) {
     }
   }
 
-  // Diccionario id → nombre para mostrar quién cargó cada película
-  // y quién calificó, sin depender de que la consulta traiga el join
-  const userNames = useMemo(
-    () => Object.fromEntries(users.map((u) => [u.id, u.nombre])),
-    [users],
+  // Diccionario id → nombre
+  const userNames = useMemo(() => Object.fromEntries(users.map((u) => [u.id, u.nombre])), [users]);
+  const generos = useMemo(() => generosDisponibles(movies), [movies]);
+  const cantidadQuieroVer = useMemo(
+    () => movies.filter((m) => m.quiero_ver.includes(currentUser?.id) && !m.vistas.some((v) => v.usuario_id === currentUser?.id && v.estado === "vista")).length,
+    [movies, currentUser],
   );
 
   // Filtrar películas según el estado de vista del usuario actual
+  const busqueda = searchTerm.trim().toLowerCase();
   const matchesFilter = (movie) => {
-    const vistaUsuario = movie.vistas?.find(
-      (v) => v.usuario_id === currentUser?.id,
-    )?.estado;
+    const vistaUsuario = movie.vistas?.find((v) => v.usuario_id === currentUser?.id)?.estado;
 
     const matchesEstado =
       filter === "all" ||
       (filter === "seen" && vistaUsuario === "vista") ||
       (filter === "unseen" && vistaUsuario !== "vista") ||
-      (filter === "ranking" &&
-        (movie.ratings?.length || 0) >= MIN_VOTOS_RANKING);
+      (filter === "watchlist" && vistaUsuario !== "vista" && movie.quiero_ver.includes(currentUser?.id)) ||
+      (filter === "ranking" && (movie.ratings?.length || 0) >= MIN_VOTOS_RANKING);
 
-    const matchesSearch = movie.titulo
-      .toLowerCase()
-      .includes(searchTerm.toLowerCase());
+    const matchesSearch =
+      !busqueda ||
+      movie.titulo.toLowerCase().includes(busqueda) ||
+      (movie.director || "").toLowerCase().includes(busqueda);
 
-    return matchesEstado && matchesSearch;
+    const matchesGenero = !genero || generosDe(movie).includes(genero);
+
+    return matchesEstado && matchesSearch && matchesGenero;
   };
 
-  // El orden se fija al elegir filtro o buscar, y no cambia al votar o marcar.
-  // Tocar de nuevo el filtro activo vuelve a ordenar (por ejemplo, para
-  // actualizar el ranking después de votar).
-  const orderKey = `${filter}|${searchTerm}|${orderVersion}`;
+  // El orden se fija al elegir filtro, género, orden o buscar, y no cambia al
+  // votar o marcar. Tocar de nuevo el filtro activo vuelve a ordenar.
+  const ordenEfectivo = filter === "ranking" ? "ranking" : orden;
+  const orderKey = `${filter}|${searchTerm}|${genero}|${ordenEfectivo}|${orderVersion}`;
   const filteredMovies = useStableOrder(
     movies,
     matchesFilter,
-    filter === "ranking" ? compararRanking : compararPorVistas,
+    ordenEfectivo === "ranking" ? compararRanking : COMPARADORES[orden] || compararPorVistas,
     orderKey,
     filter === "ranking",
   );
@@ -207,23 +236,28 @@ export default function App({ preselectedUser }) {
     setOrderVersion((v) => v + 1);
   }
 
+  // Ficha abierta (por el link #/seccion/p/<id>)
+  const fichaMovie = fichaId ? movies.find((m) => String(m.id) === fichaId) : null;
+  const abrir = (movie) => abrirFicha(movie.id);
+
   // -------------------------------
   // Funciones principales
   // -------------------------------
+
   async function addMovie(payload) {
     if (!currentUser?.id) return false;
     try {
-      // ✅ Verificar si ya existe una película con ese título (case-insensitive)
-      const { data: existing, error: checkError } = await supabase
+      // Verificar si ya existe una película con ese título (sin distinguir mayúsculas)
+      const { data: existentes, error: checkError } = await supabase
         .from("peliculas")
-        .select("id, titulo, agregado_por, usuarios(nombre)")
-        .ilike("titulo", payload.titulo)
-        .maybeSingle();
-
+        .select("id, titulo, agregado_por")
+        .ilike("titulo", payload.titulo.replace(/[%_\\]/g, (c) => `\\${c}`))
+        .limit(1);
       if (checkError) throw checkError;
 
+      const existing = existentes?.[0];
       if (existing) {
-        const quien = existing.usuarios?.nombre || "alguien del grupo";
+        const quien = userNames[existing.agregado_por] || "alguien del grupo";
         return {
           duplicate: true,
           mensaje: `"${existing.titulo}" ya fue cargada por ${quien}.`,
@@ -243,9 +277,7 @@ export default function App({ preselectedUser }) {
       const { data: movieData, error: movieError } = await supabase
         .from("peliculas")
         .insert([moviePayload])
-        .select(
-          "*, vistas(*), ratings(*, usuarios(nombre)), sinopsis, duracion, director",
-        )
+        .select(SELECT_PELICULA)
         .single();
       if (movieError) throw movieError;
 
@@ -253,20 +285,14 @@ export default function App({ preselectedUser }) {
       if (payload.vistaEstado) {
         const { data: vistaData, error: vistaError } = await supabase
           .from("vistas")
-          .insert([
-            {
-              usuario_id: currentUser.id,
-              pelicula_id: movieData.id,
-              estado: payload.vistaEstado,
-            },
-          ])
+          .insert([{ usuario_id: currentUser.id, pelicula_id: movieData.id, estado: payload.vistaEstado }])
           .select()
           .single();
         if (vistaError) throw vistaError;
         newVistas = [vistaData];
       }
 
-      const newMovie = { ...movieData, vistas: newVistas, ratings: [] };
+      const newMovie = { ...normalizar(movieData), vistas: newVistas };
       setMovies((prev) => [newMovie, ...prev]);
       return true;
     } catch (err) {
@@ -280,10 +306,7 @@ export default function App({ preselectedUser }) {
     try {
       const { data: vistaData, error } = await supabase
         .from("vistas")
-        .upsert(
-          { usuario_id: userId, pelicula_id: movieId, estado },
-          { onConflict: "usuario_id,pelicula_id" },
-        )
+        .upsert({ usuario_id: userId, pelicula_id: movieId, estado }, { onConflict: "usuario_id,pelicula_id" })
         .select()
         .single();
       if (error) throw error;
@@ -294,17 +317,60 @@ export default function App({ preselectedUser }) {
             ? {
                 ...m,
                 vistas: m.vistas.some((v) => v.usuario_id === userId)
-                  ? m.vistas.map((v) =>
-                      v.usuario_id === userId ? { ...v, estado } : v,
-                    )
+                  ? m.vistas.map((v) => (v.usuario_id === userId ? { ...v, estado } : v))
                   : [...m.vistas, vistaData],
               }
             : m,
         ),
       );
+
+      // Si la vio, ya no hace falta tenerla en "Quiero verla"
+      const pelicula = movies.find((m) => m.id === movieId);
+      if (estado === "vista" && pelicula?.quiero_ver.includes(userId)) {
+        await setWatchlist(movieId, false);
+      }
     } catch (err) {
       console.error("Error al actualizar vista:", err);
     }
+  }
+
+  async function setWatchlist(movieId, quiero) {
+    const uid = currentUser?.id;
+    if (!uid) return;
+    // Se actualiza la pantalla al instante y se revierte si falla
+    const aplicar = (valor) =>
+      setMovies((prev) =>
+        prev.map((m) =>
+          m.id === movieId
+            ? {
+                ...m,
+                quiero_ver: valor
+                  ? [...m.quiero_ver.filter((x) => x !== uid), uid]
+                  : m.quiero_ver.filter((x) => x !== uid),
+              }
+            : m,
+        ),
+      );
+    aplicar(quiero);
+    const { error } = quiero
+      ? await supabase
+          .from("quiero_ver")
+          .upsert({ usuario_id: uid, pelicula_id: movieId }, { onConflict: "usuario_id,pelicula_id" })
+      : await supabase.from("quiero_ver").delete().eq("usuario_id", uid).eq("pelicula_id", movieId);
+    if (error) {
+      console.error("Error al actualizar Quiero verla:", error);
+      aplicar(!quiero);
+      alert("No se pudo actualizar tu lista. Probá de nuevo.");
+    }
+  }
+
+  function toggleWatchlist(movieId) {
+    const m = movies.find((x) => x.id === movieId);
+    return setWatchlist(movieId, !m?.quiero_ver.includes(currentUser?.id));
+  }
+
+  function onCommentsCountChange(movieId, n) {
+    setMovies((prev) => prev.map((m) => (m.id === movieId ? { ...m, comentariosCount: n } : m)));
   }
 
   async function deleteMovie(movieId) {
@@ -319,6 +385,7 @@ export default function App({ preselectedUser }) {
       setMovies((prev) => prev.filter((m) => m.id !== movieId));
     } catch (err) {
       console.error("Error al eliminar película:", err);
+      alert("No se pudo eliminar la película.");
     }
   }
 
@@ -339,9 +406,7 @@ export default function App({ preselectedUser }) {
         .eq("id", movieId)
         .eq("agregado_por", currentUser.id);
       if (error) throw error;
-      setMovies((prev) =>
-        prev.map((m) => (m.id === movieId ? { ...m, ...updatedMovie } : m)),
-      );
+      setMovies((prev) => prev.map((m) => (m.id === movieId ? { ...m, ...updatedMovie } : m)));
       setIsEditModalOpen(false);
       return true;
     } catch (err) {
@@ -355,24 +420,17 @@ export default function App({ preselectedUser }) {
     try {
       const { error: upsertError } = await supabase
         .from("ratings")
-        .upsert(
-          { usuario_id: userId, pelicula_id: movieId, rating },
-          { onConflict: "usuario_id,pelicula_id" },
-        );
+        .upsert({ usuario_id: userId, pelicula_id: movieId, rating }, { onConflict: "usuario_id,pelicula_id" });
       if (upsertError) throw upsertError;
 
       // Misma forma que en fetchAll: incluye el nombre de quien calificó
       const { data: allRatings, error: ratingsError } = await supabase
         .from("ratings")
-        .select("*, usuarios(nombre)")
+        .select("*, usuarios!ratings_usuario_id_fkey(nombre)")
         .eq("pelicula_id", movieId);
       if (ratingsError) throw ratingsError;
 
-      setMovies((prev) =>
-        prev.map((m) =>
-          m.id === movieId ? { ...m, ratings: allRatings || [] } : m,
-        ),
-      );
+      setMovies((prev) => prev.map((m) => (m.id === movieId ? { ...m, ratings: allRatings || [] } : m)));
     } catch (err) {
       console.error("Error al actualizar rating:", err);
     }
@@ -394,17 +452,9 @@ export default function App({ preselectedUser }) {
       if (!data || data.length === 0) {
         throw new Error("La base de datos no permitió borrar la puntuación");
       }
-
       setMovies((prev) =>
         prev.map((m) =>
-          m.id === movieId
-            ? {
-                ...m,
-                ratings: (m.ratings || []).filter(
-                  (r) => r.usuario_id !== userId,
-                ),
-              }
-            : m,
+          m.id === movieId ? { ...m, ratings: (m.ratings || []).filter((r) => r.usuario_id !== userId) } : m,
         ),
       );
       return true;
@@ -423,43 +473,29 @@ export default function App({ preselectedUser }) {
         .eq("id", notificationId)
         .eq("usuario_id", currentUser.id);
 
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === notificationId ? { ...n, leida: true } : n)),
-      );
+      setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, leida: true } : n)));
     } catch (err) {
       console.error("Error al marcar notificación como leída:", err);
     }
   }
 
-  const [savingRatings, setSavingRatings] = useState({});
   const handleQuickRate = async (movieId, rating) => {
     if (!currentUser?.id) return;
-    setSavingRatings((s) => ({ ...s, [movieId]: true }));
-    try {
-      await updateRating(movieId, currentUser.id, rating);
-    } finally {
-      setSavingRatings((s) => {
-        const copy = { ...s };
-        delete copy[movieId];
-        return copy;
-      });
-    }
+    await updateRating(movieId, currentUser.id, rating);
   };
 
   if (loading)
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        Cargando datos...
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-gray-500">
+        <div className="w-10 h-10 rounded-full border-4 border-gray-200 border-t-blue-600 animate-spin" />
+        Cargando películas…
       </div>
     );
   if (error)
     return (
-      <div className="min-h-screen flex items-center justify-center flex-col">
+      <div className="min-h-screen flex items-center justify-center flex-col p-6 text-center">
         <p className="text-red-500">{error}</p>
-        <button
-          onClick={fetchAll}
-          className="mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-        >
+        <button onClick={fetchAll} className="mt-4 px-4 min-h-[44px] bg-blue-600 text-white rounded hover:bg-blue-700">
           Reintentar
         </button>
       </div>
@@ -472,103 +508,94 @@ export default function App({ preselectedUser }) {
         onOpenAdd={() => setIsAddModalOpen(true)}
         notifications={notifications}
         markAsRead={markAsRead}
+        seccion={seccion}
+        irA={irA}
       />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
-        <section className="mb-6">
-          <div className="flex flex-col md:flex-row md:justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold">Novedades del grupo</h1>
-              <p className="text-sm text-gray-500">
-                Explorá las recomendaciones de los pibes.
-              </p>
-            </div>
-            <UserStats user={currentUser} movies={movies} />
-          </div>
 
-          {/* Filtros */}
-          <div className="mt-4 flex flex-wrap gap-2 justify-center md:justify-start items-center">
-            <button
-              onClick={() => selectFilter("all")}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 ${
-                filter === "all"
-                  ? "bg-gray-200 text-gray-800"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-              }`}
-            >
-              Todas
-            </button>
-            <button
-              onClick={() => selectFilter("seen")}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 ${
-                filter === "seen"
-                  ? "bg-green-600 text-white"
-                  : "bg-green-100 text-green-600 hover:bg-green-200"
-              }`}
-            >
-              Vistas
-            </button>
-            <button
-              onClick={() => selectFilter("unseen")}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 ${
-                filter === "unseen"
-                  ? "bg-red-500 text-white"
-                  : "bg-red-100 text-red-500 hover:bg-red-200"
-              }`}
-            >
-              No vistas
-            </button>
-            <button
-              onClick={() => selectFilter("ranking")}
-              title={`Películas con ${MIN_VOTOS_RANKING} o más votos, ordenadas por promedio`}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-1 ${
-                filter === "ranking"
-                  ? "bg-amber-500 text-white"
-                  : "bg-amber-100 text-amber-700 hover:bg-amber-200"
-              }`}
-            >
-              <StarIcon className="w-4 h-4" /> Mejor valoradas
-            </button>
-            <input
-              type="text"
-              placeholder="Buscar por título..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="px-4 py-2 rounded-md text-sm border border-gray-300 focus:border-blue-500 focus:outline-none flex-1 md:flex-none md:w-64"
-            />
-          </div>
-        </section>
+      {/* pb extra en el celular para que la barra inferior no tape contenido */}
+      <main id="main-content" className="max-w-6xl mx-auto px-4 pt-5 md:pt-8 pb-28 md:pb-10">
+        {!currentUser ? (
+          <div className="text-center py-12">Por favor, seleccioná un usuario.</div>
+        ) : seccion === "quevemos" ? (
+          <WhatToWatch movies={movies} users={users} currentUser={currentUser} userNames={userNames} onOpen={abrir} />
+        ) : seccion === "grupo" ? (
+          <GroupView users={users} movies={movies} currentUser={currentUser} onOpen={abrir} />
+        ) : seccion === "anio" ? (
+          <YearInReview movies={movies} users={users} currentUser={currentUser} onOpen={abrir} />
+        ) : (
+          <>
+            <section className="mb-5">
+              <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-4">
+                <div>
+                  <h1 className="text-2xl sm:text-3xl font-bold">Novedades del grupo</h1>
+                  <p className="text-sm text-gray-500">Explorá las recomendaciones de los pibes.</p>
+                </div>
+                <UserStats user={currentUser} movies={movies} />
+              </div>
+            </section>
 
-        <section className="mb-8">
-          {currentUser ? (
-            <MovieGrid
-              movies={filteredMovies}
-              currentUser={currentUser}
-              userNames={userNames}
-              resetKey={orderKey}
-              rankingMode={filter === "ranking"}
-              toggleView={toggleView}
-              onDelete={deleteMovie}
-              onEdit={(movie) => {
-                setMovieToEdit(movie);
-                setIsEditModalOpen(true);
-              }}
-              updateRating={updateRating}
-              deleteRating={deleteRating}
-            />
-          ) : (
-            <div className="text-center py-12">
-              Por favor, selecciona un usuario.
-            </div>
-          )}
-        </section>
-        <Leaderboard users={users} movies={movies} />
+            <section className="mb-5">
+              <MovieFilters
+                filter={filter}
+                selectFilter={selectFilter}
+                searchTerm={searchTerm}
+                setSearchTerm={setSearchTerm}
+                genero={genero}
+                setGenero={setGenero}
+                generos={generos}
+                orden={orden}
+                setOrden={setOrden}
+                cantidad={filteredMovies.length}
+                cantidadQuieroVer={cantidadQuieroVer}
+              />
+            </section>
+
+            <section>
+              <MovieGrid
+                movies={filteredMovies}
+                currentUser={currentUser}
+                userNames={userNames}
+                resetKey={orderKey}
+                rankingMode={filter === "ranking"}
+                toggleView={toggleView}
+                updateRating={updateRating}
+                toggleWatchlist={toggleWatchlist}
+                onOpen={abrir}
+                emptyMessage={
+                  filter === "watchlist" && !busqueda && !genero
+                    ? "Tu lista está vacía. Tocá el marcador de una película para guardarla acá."
+                    : undefined
+                }
+              />
+            </section>
+          </>
+        )}
       </main>
 
-      <AddMovieModal
-        open={isAddModalOpen}
-        setOpen={setIsAddModalOpen}
-        addMovie={addMovie}
+      <BottomNav seccion={seccion} irA={irA} />
+
+      <MovieDetail
+        key={fichaMovie?.id || "sin-ficha"}
+        open={!!fichaMovie}
+        movie={fichaMovie}
+        onClose={cerrarFicha}
+        currentUser={currentUser}
+        users={users}
+        userNames={userNames}
+        toggleView={toggleView}
+        updateRating={updateRating}
+        deleteRating={deleteRating}
+        toggleWatchlist={toggleWatchlist}
+        onEdit={(movie) => {
+          cerrarFicha();
+          setMovieToEdit(movie);
+          setIsEditModalOpen(true);
+        }}
+        onDelete={deleteMovie}
+        onCommentsCountChange={onCommentsCountChange}
       />
+
+      <AddMovieModal open={isAddModalOpen} setOpen={setIsAddModalOpen} addMovie={addMovie} />
       <EditMovieModal
         open={isEditModalOpen}
         setOpen={setIsEditModalOpen}
@@ -577,7 +604,7 @@ export default function App({ preselectedUser }) {
       />
 
       <RatingReminderModal
-        open={showReminder}
+        open={showReminder && !fichaMovie}
         onClose={() => setShowReminder(false)}
         movies={pendingRatings}
         userId={currentUser?.id}

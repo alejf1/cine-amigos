@@ -1,91 +1,74 @@
 import { motion } from "framer-motion";
-import { TrashIcon, EyeIcon, EyeSlashIcon, PencilIcon, StarIcon, XMarkIcon, ClockIcon } from "@heroicons/react/24/outline";
-import { useCallback, useState } from "react";
-import RatingHistoryModal from "./RatingHistoryModal";
+import { EyeIcon, EyeSlashIcon, BookmarkIcon, ChatBubbleOvalLeftIcon } from "@heroicons/react/24/outline";
+import { BookmarkIcon as BookmarkSolid, StarIcon } from "@heroicons/react/24/solid";
+import StarRating from "./StarRating";
+import { generosDe } from "../lib/generos";
+import { promedio, quiereVer } from "../lib/stats";
 
-export default function MovieCard({ movie, rankPosition = null, currentUser, userNames = {}, toggleView, onDelete, onEdit, updateRating, deleteRating }) {
+const SIETE_DIAS = 7 * 24 * 60 * 60 * 1000;
+
+export default function MovieCard({
+  movie,
+  rankPosition = null,
+  currentUser,
+  userNames = {},
+  toggleView,
+  updateRating,
+  toggleWatchlist,
+  onOpen,
+}) {
   const uploaderName = movie.agregado_por ? userNames[movie.agregado_por] : null;
-  const vistasCount = (movie.vistas || []).filter(v => v.estado === "vista").length;
-  const vistaUsuario = movie.vistas?.find(v => v.usuario_id === currentUser?.id)?.estado || "no vista";
-  const userRating = movie.ratings?.find(r => r.usuario_id === currentUser?.id)?.rating;
-  const isOwner = movie.agregado_por === currentUser?.id;
-  const [showDetails, setShowDetails] = useState(false);
-  const [showRatingsModal, setShowRatingsModal] = useState(false); // 👈 nuevo estado
-
-  const cardBg =
-    vistaUsuario === "vista"
-      ? "ring-2 ring-green-200"
-      : vistasCount === 0
-      ? "ring-2 ring-yellow-100"
-      : "bg-white";
-
-  const handleRating = async (rating) => {
-    if (vistaUsuario !== "vista") {
-      alert("¡Primero tenés que marcar que viste la película para poder calificarla! 😊");
-      return;
-    }
-    
-    if (userRating && userRating !== rating) {
-      const mensaje = `Ya calificaste esta película con ${userRating} estrella${userRating !== 1 ? 's' : ''}. ` +
-                     `¿Querés cambiarla a ${rating} estrella${rating !== 1 ? 's' : ''}?`;
-      
-      if (!confirm(mensaje)) {
-        return;
-      }
-    }
-    
-    try {
-      await updateRating(movie.id, currentUser.id, rating);
-      console.log(`¡Película calificada con ${rating} estrella${rating !== 1 ? 's' : ''}! ⭐`);
-    } catch (error) {
-      console.error('Error al guardar la calificación:', error);
-      alert('Hubo un error al guardar tu calificación. Intentá de nuevo.');
-    }
-  };
-
-  const [showHistory, setShowHistory] = useState(false);
-  const [quitando, setQuitando] = useState(false);
-  const closeHistory = useCallback(() => setShowHistory(false), []);
-
-  // Deshacer: deja la película sin puntuar. Se puede recuperar desde el historial.
-  const handleRemoveRating = async () => {
-    if (!deleteRating || quitando) return;
-    setQuitando(true);
-    const ok = await deleteRating(movie.id, currentUser.id);
-    setQuitando(false);
-    if (!ok) {
-      alert("No se pudo quitar la puntuación. Probá de nuevo en un rato.");
-    }
-  };
-
-  // Restaurar desde el historial: sin pedir confirmación, porque el cambio
-  // también queda registrado y se puede volver atrás.
-  const handleRestore = async (valor) => {
-    await updateRating(movie.id, currentUser.id, valor);
-  };
-
+  const vistasCount = (movie.vistas || []).filter((v) => v.estado === "vista").length;
+  const vistaUsuario = movie.vistas?.find((v) => v.usuario_id === currentUser?.id)?.estado || "no vista";
+  const userRating = movie.ratings?.find((r) => r.usuario_id === currentUser?.id)?.rating || 0;
+  const loQuiero = quiereVer(movie, currentUser?.id);
   const ratings = movie.ratings || [];
   const ratingsCount = ratings.length;
-  const averageRating = ratingsCount > 0 ? (ratings.reduce((sum, r) => sum + r.rating, 0) / ratingsCount).toFixed(1) : 0;
-  
-  // Nueva lógica para advertencia de "tomate podrido"
+  const averageRating = ratingsCount ? promedio(movie).toFixed(1) : null;
   const isSingleOneStar = ratingsCount === 1 && ratings[0].rating === 1;
+  const comentarios = movie.comentariosCount || 0;
+  const esNueva = movie.created_at && Date.now() - new Date(movie.created_at).getTime() < SIETE_DIAS;
+  const generos = generosDe(movie).slice(0, 2).join(", ");
+
+  const cardBg =
+    vistaUsuario === "vista" ? "ring-2 ring-green-200" : vistasCount === 0 ? "ring-2 ring-yellow-100" : "";
+
+  const handleRating = async (rating) => {
+    if (vistaUsuario !== "vista") return;
+    if (userRating && userRating !== rating) {
+      const mensaje =
+        `Ya calificaste esta película con ${userRating} estrella${userRating !== 1 ? "s" : ""}. ` +
+        `¿Querés cambiarla a ${rating} estrella${rating !== 1 ? "s" : ""}?`;
+      if (!confirm(mensaje)) return;
+    }
+    await updateRating(movie.id, currentUser.id, rating);
+  };
 
   return (
     <motion.div
       layout
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 8 }}
-      className={`relative rounded-xl overflow-hidden shadow-md ${cardBg}`}
+      className={`relative rounded-xl overflow-hidden shadow-md bg-white flex flex-col ${cardBg}`}
     >
-      <div
-        className="aspect-[2/3] bg-gray-200 flex items-end cursor-pointer relative"
-        onClick={() => setShowDetails(!showDetails)}
-      >
-        {rankPosition && !showDetails && (
+      <div className="relative aspect-[2/3] bg-gray-200">
+        <button
+          onClick={() => onOpen(movie)}
+          className="absolute inset-0 w-full h-full"
+          aria-label={`Abrir ficha de ${movie.titulo}`}
+        >
+          {movie.poster ? (
+            <img src={movie.poster} alt="" loading="lazy" className="w-full h-full object-cover" />
+          ) : (
+            <span className="w-full h-full flex items-center justify-center text-gray-500 font-semibold p-2 text-center">
+              {movie.titulo}
+            </span>
+          )}
+        </button>
+
+        {rankPosition && (
           <div
-            className={`absolute top-2 left-2 z-10 min-w-[2rem] h-8 px-2 rounded-full flex items-center justify-center text-sm font-bold shadow-md ${
+            className={`pointer-events-none absolute top-2 left-2 min-w-[2rem] h-8 px-2 rounded-full flex items-center justify-center text-sm font-bold shadow-md ${
               rankPosition === 1
                 ? "bg-yellow-400 text-yellow-900"
                 : rankPosition === 2
@@ -98,238 +81,103 @@ export default function MovieCard({ movie, rankPosition = null, currentUser, use
             #{rankPosition}
           </div>
         )}
-        {movie.poster ? (
-          <img src={movie.poster} alt={movie.titulo} className="w-full h-full object-cover" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-gray-500 font-semibold">
-            {movie.titulo}
-          </div>
+        {!rankPosition && esNueva && (
+          <span className="pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-full bg-red-600 text-white text-[11px] font-semibold shadow">
+            Nueva
+          </span>
         )}
-        {showDetails && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="absolute inset-0 bg-black/90 text-white flex flex-col rounded-xl"
+
+        {vistaUsuario !== "vista" && (
+          <button
+            onClick={() => toggleWatchlist(movie.id)}
+            className={`absolute top-1.5 right-1.5 w-10 h-10 rounded-full flex items-center justify-center shadow ${
+              loQuiero ? "bg-blue-600 text-white" : "bg-black/50 text-white"
+            }`}
+            aria-pressed={loQuiero}
+            aria-label={loQuiero ? "Quitar de Quiero verla" : "Agregar a Quiero verla"}
+            title={loQuiero ? "Está en tu lista Quiero verla" : "Quiero verla"}
           >
-            {/* Sección fija: Título, Director, Duración */}
-            <div className="p-3 sm:p-4 bg-black/95 border-b border-gray-700">
-              <h4 className="text-lg font-bold">Detalles</h4>
-              <p className="text-sm mt-1">
-                <strong>Director:</strong> {movie.director || 'Desconocido'}
-              </p>
-              <p className="text-sm">
-                <strong>Duración:</strong> {movie.duracion ? `${movie.duracion} min` : 'N/A'}
-              </p>
-            </div>
-            {/* Sección con scroll: Sinopsis */}
-            <div className="flex-1 overflow-y-auto p-3 sm:p-4">
-              <p className="text-sm">
-                <strong>Sinopsis:</strong> {movie.sinopsis || 'Sin sinopsis disponible'}
-              </p>
-            </div>
-          </motion.div>
+            {loQuiero ? <BookmarkSolid className="w-5 h-5" /> : <BookmarkIcon className="w-5 h-5" />}
+          </button>
+        )}
+
+        {comentarios > 0 && (
+          <span className="pointer-events-none absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-xs flex items-center gap-1">
+            <ChatBubbleOvalLeftIcon className="w-3.5 h-3.5" /> {comentarios}
+          </span>
         )}
       </div>
 
-      <div className="p-2 sm:p-3 bg-white">
-        <div className="flex justify-between items-start gap-2">
-          <div>
-            <h3 className="font-semibold text-sm">{movie.titulo}</h3>
-            <p className="text-xs text-gray-500">
-              {movie.genero}
-              {movie.anio ? ` · ${movie.anio}` : ""}
+      <div className="p-2 sm:p-3 flex flex-col flex-1">
+        <button onClick={() => onOpen(movie)} className="text-left">
+          <div className="flex justify-between items-start gap-2">
+            <h3 className="font-semibold text-sm leading-snug line-clamp-2">{movie.titulo}</h3>
+            <span className="text-[11px] text-gray-400 whitespace-nowrap">{vistasCount} vistos</span>
+          </div>
+          <p className="text-xs text-gray-500 truncate">
+            {generos}
+            {movie.anio ? `${generos ? " · " : ""}${movie.anio}` : ""}
+          </p>
+          {uploaderName && (
+            <p className="text-xs text-gray-400 mt-0.5 truncate">
+              Subida por <span className="font-medium text-gray-600">{uploaderName}</span>
             </p>
-            {uploaderName && (
-              <p className="text-xs text-gray-400 mt-0.5">
-                Subida por <span className="font-medium text-gray-600">{uploaderName}</span>
-              </p>
-            )}
-          </div>
-
-          <div className="text-xs text-gray-400">
-            <div>{vistasCount} vistos</div>
-          </div>
-        </div>
-
-        <div className="mt-3 flex gap-2">
-          <button
-            onClick={() => toggleView(movie.id, currentUser?.id, "vista")}
-            disabled={!currentUser}
-            className={`flex-1 py-2 rounded-md text-sm flex items-center justify-center gap-2 ${
-              vistaUsuario === "vista" ? "bg-green-600 text-white" : "bg-gray-100"
-            } ${!currentUser ? "opacity-50 cursor-not-allowed" : ""}`}
-            title="Marcar como vista"
-          >
-            <EyeIcon className="w-4 h-4" /> Vi
-          </button>
-
-          <button
-            onClick={() => toggleView(movie.id, currentUser?.id, "no vista")}
-            disabled={!currentUser}
-            className={`flex-1 py-2 rounded-md text-sm flex items-center justify-center gap-2 ${
-              vistaUsuario === "no vista" ? "bg-red-500 text-white" : "bg-gray-100"
-            } ${!currentUser ? "opacity-50 cursor-not-allowed" : ""}`}
-            title="Marcar como no vista"
-          >
-            <EyeSlashIcon className="w-4 h-4" /> No vi
-          </button>
-        </div>
-
-        <div className="mt-2 space-y-2">
-          <div className="flex justify-center items-center gap-2">
-            {isOwner ? (
-              <>
-                <button
-                  onClick={() => onEdit(movie)}
-                  className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-sm px-2 py-1 rounded hover:bg-blue-50"
-                  title="Editar película"
-                >
-                  <PencilIcon className="w-4 h-4" /> Editar
-                </button>
-                <button
-                  onClick={() => onDelete(movie.id)}
-                  className="text-red-600 hover:text-red-800 flex items-center gap-1 text-sm px-2 py-1 rounded hover:bg-red-50"
-                  title="Eliminar película"
-                >
-                  <TrashIcon className="w-4 h-4" /> Eliminar
-                </button>
-              </>
-            ) : null}
-          </div>
-
-          <div className="flex justify-center items-center pb-1">
-            <div className="flex items-center gap-1">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  onClick={() => handleRating(star)}
-                  disabled={vistaUsuario !== "vista"}
-                  className={`
-                    p-1 rounded transition-all duration-200 flex items-center justify-center
-                    ${
-                      vistaUsuario !== "vista"
-                        ? "text-gray-300 cursor-not-allowed opacity-50"
-                        : userRating >= star
-                          ? "text-yellow-400 hover:text-yellow-500 cursor-pointer shadow-sm"
-                          : "text-gray-400 hover:text-yellow-400 cursor-pointer"
-                    }
-                  `}
-                  title={
-                    vistaUsuario !== "vista"
-                      ? "Solo podés calificar películas que viste"
-                      : `Calificar con ${star} estrella${star !== 1 ? 's' : ''}`
-                  }
-                >
-                  <StarIcon
-                    className={`
-                      w-4 h-4 transition-all duration-200
-                      ${
-                        vistaUsuario !== "vista"
-                          ? "stroke-gray-300 opacity-50"
-                          : userRating >= star
-                            ? "fill-current stroke-yellow-400"
-                            : "stroke-gray-400"
-                      }
-                    `}
-                  />
-                </button>
-              ))}
-              
-              {userRating > 0 && (
-                <span className="text-xs text-gray-600 font-medium ml-1">
-                  ({userRating})
-                </span>
-              )}
-            </div>
-          </div>
-
-          {(userRating > 0 || vistaUsuario === "vista") && (
-            <div className="flex justify-center items-center gap-3 text-xs pb-1">
-              {userRating > 0 && (
-                <button
-                  onClick={handleRemoveRating}
-                  disabled={quitando}
-                  className="flex items-center gap-0.5 text-gray-500 hover:text-red-600 disabled:opacity-50 py-1"
-                  title="Quitar tu puntuación y dejar la película sin puntuar"
-                >
-                  <XMarkIcon className="w-3.5 h-3.5" />
-                  {quitando ? "Quitando…" : "Quitar puntuación"}
-                </button>
-              )}
-              <button
-                onClick={() => setShowHistory(true)}
-                className="flex items-center gap-0.5 text-gray-500 hover:text-blue-600 py-1"
-                title="Ver tus puntuaciones anteriores"
-              >
-                <ClockIcon className="w-3.5 h-3.5" /> Historial
-              </button>
-            </div>
           )}
+        </button>
+
+        <div className="mt-auto pt-2">
+          <div className="flex gap-1.5 sm:gap-2">
+            <button
+              onClick={() => toggleView(movie.id, currentUser?.id, "vista")}
+              disabled={!currentUser}
+              className={`flex-1 min-h-[40px] rounded-md text-sm flex items-center justify-center gap-1.5 ${
+                vistaUsuario === "vista" ? "bg-green-600 text-white" : "bg-gray-100"
+              }`}
+              title="Marcar como vista"
+            >
+              <EyeIcon className="w-4 h-4" /> Vi
+            </button>
+            <button
+              onClick={() => toggleView(movie.id, currentUser?.id, "no vista")}
+              disabled={!currentUser}
+              className={`flex-1 min-h-[40px] rounded-md text-sm flex items-center justify-center gap-1.5 ${
+                vistaUsuario === "no vista" ? "bg-red-500 text-white" : "bg-gray-100"
+              }`}
+              title="Marcar como no vista"
+            >
+              <EyeSlashIcon className="w-4 h-4" /> No vi
+            </button>
+          </div>
+
+          <div className="mt-1.5">
+            <StarRating
+              value={userRating}
+              onChange={handleRating}
+              disabled={vistaUsuario !== "vista"}
+              disabledHint="Solo podés calificar películas que viste"
+            />
+          </div>
 
           {ratingsCount > 0 && (
-            <div className="flex justify-center items-center text-xs text-gray-500">
-              <div className="flex items-center gap-1">
-                <StarIcon className="w-3 h-3 text-yellow-400 fill-current" />
-                <span>Promedio: {averageRating} ({ratingsCount})</span>
-                <button
-                  onClick={() => setShowRatingsModal(true)}
-                  className="ml-2 text-blue-600 hover:underline"
-                >
-                  Ver
-                </button>
-              </div>
-            </div>
+            <button
+              onClick={() => onOpen(movie)}
+              className="w-full mt-1 min-h-[32px] flex justify-center items-center gap-1 text-xs text-gray-500 hover:text-blue-600"
+            >
+              <StarIcon className="w-3.5 h-3.5 text-yellow-400" />
+              Promedio: <strong className="text-gray-700">{averageRating}</strong> ({ratingsCount})
+            </button>
           )}
 
-          {/* Nueva advertencia para single 1-star rating */}
           {isSingleOneStar && (
-            <div className="flex justify-center items-center text-xs text-red-500">
+            <div className="flex justify-center items-center text-xs text-red-500 mt-1">
               <div className="flex items-center gap-1 bg-red-50 px-2 py-1 rounded">
-                <span>🤮</span> {/* Emoji nauses */}
+                <span>🤮</span>
                 <span>Posible decepción (Alguien le puso 1 ⭐)</span>
               </div>
             </div>
           )}
         </div>
       </div>
-
-      {showHistory && (
-        <RatingHistoryModal
-          movie={movie}
-          userId={currentUser?.id}
-          currentRating={userRating}
-          onRestore={handleRestore}
-          onClose={closeHistory}
-        />
-      )}
-
-      {/* Modal de calificaciones */}
-      {showRatingsModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-lg p-4 w-full max-w-sm">
-            <h3 className="text-lg font-semibold mb-3">Calificaciones</h3>
-            <ul className="space-y-1 text-sm max-h-64 overflow-y-auto pr-1">
-              {ratings.map((r) => (
-                <li key={r.usuario_id} className="flex justify-between">
-                  <span>{r.usuarios?.nombre || userNames[r.usuario_id] || "Anónimo"}</span>
-                  <span>{r.rating} ⭐</span>
-                </li>
-              ))}
-            </ul>
-            <div className="flex justify-end mt-4">
-              <button
-                onClick={() => setShowRatingsModal(false)}
-                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm"
-              >
-                Cerrar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </motion.div>
   );
 }
-
