@@ -20,7 +20,7 @@ export default function NotificationsDropdown({ notifications, markAsRead }) {
       </button>
 
       {isOpen && (
-        <div className="absolute left-1/2 -translate-x-1/2 mt-2 w-72 max-w-[90vw] bg-white border rounded-md shadow-md overflow-hidden z-50">
+        <div className="fixed left-2 right-2 top-14 sm:absolute sm:left-1/2 sm:right-auto sm:top-auto sm:-translate-x-1/2 sm:mt-2 sm:w-72 bg-white border rounded-md shadow-md overflow-hidden z-50">
           <div className="max-h-64 overflow-y-auto">
             {notifications.length > 0 ? (
               notifications.map((n) => (

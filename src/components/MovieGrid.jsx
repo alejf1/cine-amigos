@@ -6,12 +6,12 @@ export default function MovieGrid({
   currentUser,
   userNames,
   toggleView,
-  onDelete,
-  onEdit,
   updateRating,
-  deleteRating,
+  toggleWatchlist,
+  onOpen,
   resetKey,
   rankingMode = false,
+  emptyMessage,
 }) {
   const [requestedPage, setCurrentPage] = useState(1);
   const moviesPerPage = 12;
@@ -65,12 +65,13 @@ export default function MovieGrid({
     <div id="movie-grid">
       {paginatedMovies.length === 0 ? (
         <div className="text-center py-12 text-gray-500">
-          {rankingMode
-            ? "Todavía no hay películas con 2 o más votos."
-            : "No hay películas para mostrar con este filtro o búsqueda."}
+          {emptyMessage ||
+            (rankingMode
+              ? "Todavía no hay películas con 2 o más votos."
+              : "No hay películas para mostrar con este filtro o búsqueda.")}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
           {paginatedMovies.map((m, i) => (
             <MovieCard
               key={m.id}
@@ -79,10 +80,9 @@ export default function MovieGrid({
               currentUser={currentUser}
               userNames={userNames}
               toggleView={toggleView}
-              onDelete={onDelete}
-              onEdit={onEdit}
               updateRating={updateRating}
-              deleteRating={deleteRating}
+              toggleWatchlist={toggleWatchlist}
+              onOpen={onOpen}
             />
           ))}
         </div>

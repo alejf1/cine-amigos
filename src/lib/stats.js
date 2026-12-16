@@ -1,0 +1,209 @@
+// Cálculos de estadísticas del grupo. Funciones puras: reciben los datos
+// que ya están cargados en la app y no consultan la base.
+
+import { generosDe } from "./generos";
+
+export const MIN_EN_COMUN = 3; // películas puntuadas por ambos para medir afinidad
+
+export const promedio = (m) => {
+  const r = m.ratings || [];
+  return r.length ? r.reduce((s, x) => s + x.rating, 0) / r.length : 0;
+};
+
+export const ratingDe = (m, userId) =>
+  m.ratings?.find((r) => r.usuario_id === userId)?.rating ?? null;
+
+export const vio = (m, userId) =>
+  m.vistas?.some((v) => v.usuario_id === userId && v.estado === "vista") ?? false;
+
+export const quiereVer = (m, userId) => m.quiero_ver?.includes(userId) ?? false;
+
+const enAnio = (iso, anio) => !!iso && new Date(iso).getFullYear() === anio;
+
+/**
+ * Afinidad entre dos personas: qué tan parecido puntúan las películas
+ * que ambos puntuaron. 100% = mismas estrellas en todas.
+ * Devuelve { porcentaje, enComun } o null si tienen pocas en común.
+ */
+export function afinidad(movies, a, b, filtro = () => true) {
+  let suma = 0;
+  let n = 0;
+  for (const m of movies) {
+    const ra = m.ratings?.find((r) => r.usuario_id === a);
+    const rb = m.ratings?.find((r) => r.usuario_id === b);
+    if (ra && rb && filtro(m, ra, rb)) {
+      suma += Math.abs(ra.rating - rb.rating);
+      n++;
+    }
+  }
+  if (n < MIN_EN_COMUN) return { porcentaje: null, enComun: n };
+  return { porcentaje: Math.round((1 - suma / n / 4) * 100), enComun: n };
+}
+
+export function afinidadesDe(userId, users, movies) {
+  return users
+    .filter((u) => u.id !== userId)
+    .map((u) => ({ usuario: u, ...afinidad(movies, userId, u.id) }))
+    .sort((x, y) => (y.porcentaje ?? -1) - (x.porcentaje ?? -1));
+}
+
+export function duoMasAfin(users, movies) {
+  let mejor = null;
+  for (let i = 0; i < users.length; i++) {
+    for (let j = i + 1; j < users.length; j++) {
+      const af = afinidad(movies, users[i].id, users[j].id);
+      if (af.porcentaje !== null && (!mejor || af.porcentaje > mejor.porcentaje)) {
+        mejor = { a: users[i], b: users[j], ...af };
+      }
+    }
+  }
+  return mejor;
+}
+
+/** Películas con votos más dispares (diferencia entre la mayor y la menor nota). */
+export function masPolemicas(movies, cantidad = 3) {
+  return movies
+    .filter((m) => (m.ratings?.length || 0) >= 2)
+    .map((m) => {
+      const notas = m.ratings.map((r) => r.rating);
+      const media = notas.reduce((s, x) => s + x, 0) / notas.length;
+      const desvio = Math.sqrt(notas.reduce((s, x) => s + (x - media) ** 2, 0) / notas.length);
+      return { movie: m, diferencia: Math.max(...notas) - Math.min(...notas), desvio };
+    })
+    .filter((x) => x.diferencia >= 2)
+    .sort((x, y) => y.diferencia - x.diferencia || y.desvio - x.desvio)
+    .slice(0, cantidad);
+}
+
+/** Promedio que pone cada uno, del más exigente al más generoso. */
+export function exigencia(users, movies, minimo = 5) {
+  return users
+    .map((u) => {
+      const notas = movies.map((m) => ratingDe(m, u.id)).filter((x) => x !== null);
+      return {
+        usuario: u,
+        cantidad: notas.length,
+        promedio: notas.length ? notas.reduce((s, x) => s + x, 0) / notas.length : null,
+      };
+    })
+    .filter((x) => x.cantidad >= minimo)
+    .sort((a, b) => a.promedio - b.promedio);
+}
+
+/** Años con actividad (votos o películas cargadas), del más reciente al más viejo. */
+export function aniosConActividad(movies) {
+  const set = new Set();
+  movies.forEach((m) => {
+    if (m.created_at) set.add(new Date(m.created_at).getFullYear());
+    m.ratings?.forEach((r) => r.created_at && set.add(new Date(r.created_at).getFullYear()));
+  });
+  return [...set].sort((a, b) => b - a);
+}
+
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/**
+ * Resumen anual. La fecha de un voto es cuándo se puntuó la película por
+ * primera vez (se usa como "cuándo la vio", porque las vistas viejas no
+ * tienen fecha).
+ */
+export function resumenAnual(anio, user, users, movies) {
+  // --- Personal ---
+  const misVotos = [];
+  movies.forEach((m) => {
+    const r = m.ratings?.find((x) => x.usuario_id === user.id);
+    if (r && enAnio(r.created_at, anio)) misVotos.push({ movie: m, rating: r.rating, fecha: r.created_at });
+  });
+  const promedioMio = misVotos.length
+    ? misVotos.reduce((s, x) => s + x.rating, 0) / misVotos.length
+    : null;
+  const porNota = [...misVotos].sort((a, b) => b.rating - a.rating || promedio(b.movie) - promedio(a.movie));
+  const favoritas = porNota.filter((x) => x.rating === porNota[0]?.rating).slice(0, 3);
+  const peor = porNota.length > 1 ? porNota[porNota.length - 1] : null;
+
+  const conteoGeneros = {};
+  misVotos.forEach(({ movie }) => generosDe(movie).forEach((g) => (conteoGeneros[g] = (conteoGeneros[g] || 0) + 1)));
+  const generosTop = Object.entries(conteoGeneros)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([g, n]) => ({ genero: g, cantidad: n }));
+
+  const porMes = Array(12).fill(0);
+  misVotos.forEach((x) => porMes[new Date(x.fecha).getMonth()]++);
+  const maxMes = Math.max(...porMes);
+  const mesMasActivo = maxMes > 0 ? { mes: MESES[porMes.indexOf(maxMes)], cantidad: maxMes } : null;
+
+  const subidasMias = movies.filter((m) => m.agregado_por === user.id && enAnio(m.created_at, anio));
+
+  const filtroAnio = (m, ra) => enAnio(ra.created_at, anio);
+  const compinche = users
+    .filter((u) => u.id !== user.id)
+    .map((u) => ({ usuario: u, ...afinidad(movies, user.id, u.id, filtroAnio) }))
+    .filter((x) => x.porcentaje !== null)
+    .sort((a, b) => b.porcentaje - a.porcentaje)[0] || null;
+
+  // --- Grupo ---
+  const cargadasDelAnio = movies.filter((m) => enAnio(m.created_at, anio));
+  const votosDelAnio = movies.reduce(
+    (s, m) => s + (m.ratings?.filter((r) => enAnio(r.created_at, anio)).length || 0),
+    0,
+  );
+  const conVotos = cargadasDelAnio.filter((m) => (m.ratings?.length || 0) >= 2);
+  const ordenadas = [...conVotos].sort((a, b) => promedio(b) - promedio(a) || b.ratings.length - a.ratings.length);
+  const mejorDelAnio = ordenadas[0] || null;
+  const peorDelAnio = ordenadas.length > 1 ? ordenadas[ordenadas.length - 1] : null;
+  const polemicaDelAnio = masPolemicas(cargadasDelAnio, 1)[0] || null;
+
+  const ranking = (fn) =>
+    users
+      .map((u) => ({ usuario: u, cantidad: fn(u) }))
+      .filter((x) => x.cantidad > 0)
+      .sort((a, b) => b.cantidad - a.cantidad);
+  const quienSubioMas = ranking((u) => cargadasDelAnio.filter((m) => m.agregado_por === u.id).length);
+  const quienVotoMas = ranking(
+    (u) => movies.filter((m) => m.ratings?.some((r) => r.usuario_id === u.id && enAnio(r.created_at, anio))).length,
+  );
+
+  return {
+    anio,
+    personal: {
+      votos: misVotos.length,
+      promedio: promedioMio,
+      favoritas,
+      peor,
+      generosTop,
+      mesMasActivo,
+      subidas: subidasMias.length,
+      compinche,
+    },
+    grupo: {
+      cargadas: cargadasDelAnio.length,
+      votos: votosDelAnio,
+      mejor: mejorDelAnio,
+      peor: peorDelAnio,
+      polemica: polemicaDelAnio,
+      quienSubioMas,
+      quienVotoMas,
+    },
+  };
+}
+
+/**
+ * "¿Qué vemos hoy?": películas que ninguno de los elegidos vio, ordenadas
+ * por cuántos de ellos la quieren ver y por lo que opinaron los demás.
+ */
+export function sugerencias(movies, elegidos, { genero = "", duracionMax = 0 } = {}) {
+  return movies
+    .filter((m) => !elegidos.some((id) => vio(m, id)))
+    .filter((m) => !genero || generosDe(m).includes(genero))
+    .filter((m) => !duracionMax || (m.duracion && m.duracion <= duracionMax))
+    .map((m) => {
+      const quieren = elegidos.filter((id) => quiereVer(m, id));
+      const votos = m.ratings?.length || 0;
+      const prom = promedio(m);
+      // Querer verla pesa más que todo; luego la opinión de quienes la vieron
+      const puntaje = quieren.length * 10 + (votos ? prom : 2.5) + Math.min(votos, 4) * 0.1;
+      return { movie: m, quieren, votos, promedio: prom, puntaje };
+    })
+    .sort((a, b) => b.puntaje - a.puntaje || a.movie.titulo.localeCompare(b.movie.titulo));
+}

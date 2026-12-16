@@ -1,39 +1,73 @@
-import { Fragment } from "react";
-import { PlusIcon, UserIcon, PowerIcon } from "@heroicons/react/24/outline";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { PlusIcon, PowerIcon } from "@heroicons/react/24/outline";
 import NotificationsDropdown from "./NotificationsDropdown";
+import { SectionTabs } from "./SectionNav";
 
-export default function Navbar({ currentUser, onOpenAdd, notifications, markAsRead }) {
+function cerrarSesion() {
+  localStorage.removeItem("authUser");
+  window.location.reload();
+}
+
+export default function Navbar({ currentUser, onOpenAdd, notifications, markAsRead, seccion, irA }) {
+  const inicial = currentUser?.nombre?.charAt(0)?.toUpperCase() || "?";
+
   return (
-    <nav className="bg-white shadow sticky top-0 z-30">
-      <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="text-2xl font-bold">🎬 Los pibes cinéfilos</div>
-          <div className="text-sm text-gray-500 hidden md:block">Son todos putos menos el Ale - By Emi.</div>
-        </div>
-        <div className="flex items-center gap-3">
+    <header className="bg-white shadow sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
+      <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2">
+        <button
+          onClick={() => irA("peliculas")}
+          className="flex items-center gap-3 min-w-0 text-left"
+          aria-label="Ir a Películas"
+        >
+          <span className="text-lg sm:text-2xl font-bold truncate">🎬 Los pibes cinéfilos</span>
+          <span className="text-sm text-gray-500 hidden lg:block">Son todos putos menos el Ale - By Emi.</span>
+        </button>
+
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <button
             onClick={onOpenAdd}
-            className="bg-red-600 text-white px-3 py-2 rounded-md flex items-center gap-2 hover:bg-red-700 transition"
+            className="bg-red-600 text-white rounded-full sm:rounded-md w-10 h-10 sm:w-auto sm:h-auto sm:px-3 sm:py-2 flex items-center justify-center gap-2 hover:bg-red-700 transition"
+            aria-label="Añadir película"
           >
-            <PlusIcon className="w-4 h-4" /> Añadir
+            <PlusIcon className="w-5 h-5 sm:w-4 sm:h-4" />
+            <span className="hidden sm:inline">Añadir</span>
           </button>
+
           <NotificationsDropdown notifications={notifications} markAsRead={markAsRead} />
-          <div className="flex items-center gap-2 bg-gray-100 px-3 py-2 rounded-md">
-            <UserIcon className="w-5 h-5 text-gray-600" />
-            <span className="text-sm">{currentUser ? currentUser.nombre : "Usuario"}</span>
-          </div>
-          <button
-            onClick={() => {
-              localStorage.removeItem("authUser");
-              window.location.reload();
-            }}
-            className="bg-gray-100 p-2 rounded-md hover:bg-gray-200 transition"
-            title="Cerrar Sesión"
-          >
-            <PowerIcon className="w-5 h-5 text-gray-600" />
-          </button>
+
+          <Menu as="div" className="relative">
+            <MenuButton
+              className="flex items-center gap-2 rounded-full sm:rounded-md bg-gray-100 hover:bg-gray-200 transition p-0.5 sm:pl-1 sm:pr-3 sm:py-1"
+              aria-label="Menú de usuario"
+            >
+              <span className="w-9 h-9 rounded-full bg-blue-600 text-white font-semibold flex items-center justify-center">
+                {inicial}
+              </span>
+              <span className="hidden sm:inline text-sm">{currentUser?.nombre || "Usuario"}</span>
+            </MenuButton>
+            <MenuItems
+              anchor="bottom end"
+              className="z-50 mt-2 w-48 rounded-md bg-white shadow-lg border py-1 focus:outline-none"
+            >
+              <div className="px-4 py-2 text-sm text-gray-500 border-b">
+                Entraste como <span className="font-semibold text-gray-800">{currentUser?.nombre}</span>
+              </div>
+              <MenuItem>
+                <button
+                  onClick={cerrarSesion}
+                  className="w-full flex items-center gap-2 px-4 py-3 text-sm text-gray-700 data-[focus]:bg-gray-100"
+                >
+                  <PowerIcon className="w-5 h-5" /> Cerrar sesión
+                </button>
+              </MenuItem>
+            </MenuItems>
+          </Menu>
         </div>
       </div>
-    </nav>
+
+      <div className="max-w-6xl mx-auto px-4">
+        <SectionTabs seccion={seccion} irA={irA} />
+      </div>
+    </header>
   );
 }
