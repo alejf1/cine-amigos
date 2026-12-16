@@ -66,7 +66,7 @@ export default function MovieCard({ movie, rankPosition = null, currentUser, use
 
   const ratings = movie.ratings || [];
   const ratingsCount = ratings.length;
-  const averageRating = ratingsCount >= 2 ? (ratings.reduce((sum, r) => sum + r.rating, 0) / ratingsCount).toFixed(1) : 0;
+  const averageRating = ratingsCount > 0 ? (ratings.reduce((sum, r) => sum + r.rating, 0) / ratingsCount).toFixed(1) : 0;
   
   // Nueva lógica para advertencia de "tomate podrido"
   const isSingleOneStar = ratingsCount === 1 && ratings[0].rating === 1;
@@ -268,7 +268,7 @@ export default function MovieCard({ movie, rankPosition = null, currentUser, use
             </div>
           )}
 
-          {ratingsCount >= 2 && (
+          {ratingsCount > 0 && (
             <div className="flex justify-center items-center text-xs text-gray-500">
               <div className="flex items-center gap-1">
                 <StarIcon className="w-3 h-3 text-yellow-400 fill-current" />
