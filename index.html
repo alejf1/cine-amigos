@@ -6,6 +6,19 @@
     <title>Los pibes cinéfilos</title>
     <meta name="description" content="Las películas que vemos y votamos entre amigos." />
     <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Aplica el tema guardado antes de dibujar la página (evita un destello blanco).
+      (function () {
+        try {
+          var t = localStorage.getItem("tema");
+          var oscuro = t === "oscuro" || (t !== "claro" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (oscuro) {
+            document.documentElement.classList.add("dark");
+            document.querySelector('meta[name="theme-color"]').setAttribute("content", "#161b22");
+          }
+        } catch (e) {}
+      })();
+    </script>
 
     <link rel="icon" type="image/svg+xml" href="/claqueta.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />

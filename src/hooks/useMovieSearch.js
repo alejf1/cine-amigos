@@ -65,15 +65,22 @@ export function useMovieSearch(titulo, isSelecting = false, setIsSelecting) {
     setIsSelecting,
     setSinopsis,
     setDuracion,
-    setDirector
+    setDirector,
+    setTituloOriginal = () => {}
   ) => {
-    // ✅ Siempre mostrar el título en inglés
-    const displayTitle = suggestion.original_title || suggestion.title;
+    // Título principal: el original si está en letras latinas; si no (japonés,
+    // coreano, etc.), el título internacional en inglés, y el original aparte.
+    const original = suggestion.original_title || suggestion.title;
+    const originalEsLatino = SOLO_LATINO_TITULO.test(original);
 
     setIsSelecting(true);
     setSuggestions([]);
 
-    setTitulo(displayTitle);
+    setTitulo(originalEsLatino ? original : suggestion.title || original);
+    setTituloOriginal(originalEsLatino ? "" : original);
+    if (!originalEsLatino) {
+      tituloEnIngles(suggestion.id).then((t) => t && SOLO_LATINO_TITULO.test(t) && setTitulo(t));
+    }
     setGenero(suggestion.genre_ids?.map(getGenreName).join(', ') || '');
     setAnio(suggestion.release_date ? suggestion.release_date.split('-')[0] : '');
 
@@ -124,6 +131,20 @@ export function useMovieSearch(titulo, isSelecting = false, setIsSelecting) {
     searchLoading,
     handleSuggestionSelect
   };
+}
+
+// Títulos: letras latinas, números y signos habituales
+const SOLO_LATINO_TITULO = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]+$/u;
+
+async function tituloEnIngles(movieId) {
+  try {
+    const apiKey = import.meta.env.VITE_TMDB_API_KEY;
+    const res = await fetch(`https://api.themoviedb.org/3/movie/${movieId}?api_key=${apiKey}&language=en-US`);
+    const data = await res.json();
+    return data.title || null;
+  } catch {
+    return null;
+  }
 }
 
 // Letras latinas, con tildes y signos habituales en nombres (Kōji, Satō, Na Hong-jin)

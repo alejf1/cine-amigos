@@ -1,5 +1,6 @@
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { PlusIcon, PowerIcon } from "@heroicons/react/24/outline";
+import { PlusIcon, PowerIcon, SunIcon, MoonIcon, ComputerDesktopIcon, CheckIcon } from "@heroicons/react/24/outline";
+import { useTheme } from "../hooks/useTheme";
 import NotificationsDropdown from "./NotificationsDropdown";
 import { SectionTabs } from "./SectionNav";
 
@@ -10,6 +11,12 @@ function cerrarSesion() {
 
 export default function Navbar({ currentUser, onOpenAdd, notifications, markAsRead, seccion, irA }) {
   const inicial = currentUser?.nombre?.charAt(0)?.toUpperCase() || "?";
+  const { preferencia, elegir } = useTheme();
+  const temas = [
+    { id: "claro", label: "Claro", Icon: SunIcon },
+    { id: "oscuro", label: "Oscuro", Icon: MoonIcon },
+    { id: "auto", label: "Automático", Icon: ComputerDesktopIcon },
+  ];
 
   return (
     <header className="bg-white shadow sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
@@ -47,11 +54,29 @@ export default function Navbar({ currentUser, onOpenAdd, notifications, markAsRe
             </MenuButton>
             <MenuItems
               anchor="bottom end"
-              className="z-50 mt-2 w-48 rounded-md bg-white shadow-lg border py-1 focus:outline-none"
+              className="z-50 mt-2 w-56 rounded-md bg-white shadow-lg border py-1 focus:outline-none"
             >
               <div className="px-4 py-2 text-sm text-gray-500 border-b">
                 Entraste como <span className="font-semibold text-gray-800">{currentUser?.nombre}</span>
               </div>
+              <div className="px-4 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Tema</div>
+              {temas.map((t) => (
+                <MenuItem key={t.id}>
+                  <button
+                    onClick={() => elegir(t.id)}
+                    className="w-full flex items-center gap-2 px-4 py-3 text-sm text-gray-700 data-[focus]:bg-gray-100"
+                  >
+                    <t.Icon className="w-5 h-5" /> {t.label}
+                    {preferencia === t.id && (
+                      <>
+                        <CheckIcon className="w-4 h-4 ml-auto text-blue-600" aria-hidden="true" />
+                        <span className="sr-only">(elegido)</span>
+                      </>
+                    )}
+                  </button>
+                </MenuItem>
+              ))}
+              <div className="border-t my-1" />
               <MenuItem>
                 <button
                   onClick={cerrarSesion}

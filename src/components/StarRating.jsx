@@ -25,8 +25,9 @@ export default function StarRating({ value = 0, onChange, disabled = false, size
             }`}
           >
             <StarIcon
+              strokeWidth={1.25}
               className={`${icono} transition ${
-                disabled ? "text-gray-200" : lleno ? "text-yellow-400" : "text-gray-300"
+                disabled ? "estrella-inactiva" : lleno ? "estrella-llena" : "estrella-vacia"
               }`}
             />
           </button>

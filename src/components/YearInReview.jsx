@@ -7,7 +7,7 @@ function Dato({ valor, etiqueta, clase = "from-blue-600 to-indigo-600" }) {
   return (
     <div className={`rounded-2xl p-4 text-white bg-gradient-to-br ${clase} shadow`}>
       <div className="text-3xl sm:text-4xl font-extrabold leading-none">{valor}</div>
-      <div className="text-sm mt-1 text-white/90">{etiqueta}</div>
+      <div className="text-sm mt-1 text-white">{etiqueta}</div>
     </div>
   );
 }
@@ -75,13 +75,13 @@ export default function YearInReview({ movies, users, currentUser, onOpen }) {
             <Dato
               valor={p.promedio ? p.promedio.toFixed(1) : "–"}
               etiqueta="estrellas de promedio"
-              clase="from-amber-500 to-orange-500"
+              clase="from-amber-700 to-orange-700"
             />
-            <Dato valor={p.subidas} etiqueta={`película${p.subidas !== 1 ? "s" : ""} que subiste`} clase="from-red-500 to-pink-600" />
+            <Dato valor={p.subidas} etiqueta={`película${p.subidas !== 1 ? "s" : ""} que subiste`} clase="from-red-600 to-pink-700" />
             <Dato
               valor={p.mesMasActivo ? p.mesMasActivo.mes : "–"}
               etiqueta={p.mesMasActivo ? `tu mes más cinéfilo (${p.mesMasActivo.cantidad})` : "mes más activo"}
-              clase="from-emerald-500 to-teal-600"
+              clase="from-emerald-700 to-teal-700"
             />
           </div>
 

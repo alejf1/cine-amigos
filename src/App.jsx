@@ -12,6 +12,7 @@ import RatingReminderModal from "./components/RatingReminderModal";
 import WhatToWatch from "./components/WhatToWatch";
 import GroupView from "./components/GroupView";
 import YearInReview from "./components/YearInReview";
+import ForYou from "./components/ForYou";
 import { useStableOrder } from "./hooks/useStableOrder";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { generosDe, generosDisponibles } from "./lib/generos";
@@ -212,6 +213,7 @@ export default function App({ preselectedUser }) {
     const matchesSearch =
       !busqueda ||
       movie.titulo.toLowerCase().includes(busqueda) ||
+      (movie.titulo_original || "").toLowerCase().includes(busqueda) ||
       (movie.director || "").toLowerCase().includes(busqueda);
 
     const matchesGenero = !genero || generosDe(movie).includes(genero);
@@ -247,15 +249,23 @@ export default function App({ preselectedUser }) {
   async function addMovie(payload) {
     if (!currentUser?.id) return false;
     try {
-      // Verificar si ya existe una película con ese título (sin distinguir mayúsculas)
-      const { data: existentes, error: checkError } = await supabase
-        .from("peliculas")
-        .select("id, titulo, agregado_por")
-        .ilike("titulo", payload.titulo.replace(/[%_\\]/g, (c) => `\\${c}`))
-        .limit(1);
-      if (checkError) throw checkError;
-
-      const existing = existentes?.[0];
+      // Verificar si ya existe (sin distinguir mayúsculas), por título o por
+      // título original: así "Hope" y "호프" se reconocen como la misma
+      const escapar = (t) => t.replace(/[%_\\]/g, (c) => `\\${c}`);
+      const candidatos = [payload.titulo, payload.titulo_original].filter(Boolean);
+      let existing = null;
+      for (const t of candidatos) {
+        for (const columna of ["titulo", "titulo_original"]) {
+          if (existing) break;
+          const { data, error: checkError } = await supabase
+            .from("peliculas")
+            .select("id, titulo, agregado_por")
+            .ilike(columna, escapar(t))
+            .limit(1);
+          if (checkError) throw checkError;
+          existing = data?.[0] || null;
+        }
+      }
       if (existing) {
         const quien = userNames[existing.agregado_por] || "alguien del grupo";
         return {
@@ -266,6 +276,7 @@ export default function App({ preselectedUser }) {
 
       const moviePayload = {
         titulo: payload.titulo,
+        titulo_original: payload.titulo_original || null,
         genero: payload.genero,
         anio: payload.anio,
         poster: payload.poster,
@@ -396,6 +407,7 @@ export default function App({ preselectedUser }) {
         .from("peliculas")
         .update({
           titulo: updatedMovie.titulo,
+          titulo_original: updatedMovie.titulo_original || null,
           genero: updatedMovie.genero,
           anio: updatedMovie.anio,
           poster: updatedMovie.poster,
@@ -494,7 +506,7 @@ export default function App({ preselectedUser }) {
   if (error)
     return (
       <div className="min-h-screen flex items-center justify-center flex-col p-6 text-center">
-        <p className="text-red-500">{error}</p>
+        <p className="text-red-600">{error}</p>
         <button onClick={fetchAll} className="mt-4 px-4 min-h-[44px] bg-blue-600 text-white rounded hover:bg-blue-700">
           Reintentar
         </button>
@@ -533,6 +545,10 @@ export default function App({ preselectedUser }) {
                 <UserStats user={currentUser} movies={movies} />
               </div>
             </section>
+
+            {filter === "all" && !busqueda && !genero && (
+              <ForYou movies={movies} users={users} currentUser={currentUser} onOpen={abrir} />
+            )}
 
             <section className="mb-5">
               <MovieFilters
