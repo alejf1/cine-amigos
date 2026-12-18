@@ -1,5 +1,5 @@
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { PlusIcon, PowerIcon, SunIcon, MoonIcon, ComputerDesktopIcon, CheckIcon } from "@heroicons/react/24/outline";
+import { PlusIcon, PowerIcon, SunIcon, MoonIcon, ComputerDesktopIcon, CheckIcon, UserCircleIcon } from "@heroicons/react/24/outline";
 import { useTheme } from "../hooks/useTheme";
 import NotificationsDropdown from "./NotificationsDropdown";
 import { SectionTabs } from "./SectionNav";
@@ -9,7 +9,7 @@ function cerrarSesion() {
   window.location.reload();
 }
 
-export default function Navbar({ currentUser, onOpenAdd, notifications, markAsRead, seccion, irA }) {
+export default function Navbar({ currentUser, onOpenAdd, notifications, markAsRead, seccion, irA, onOpenProfile }) {
   const inicial = currentUser?.nombre?.charAt(0)?.toUpperCase() || "?";
   const { preferencia, elegir } = useTheme();
   const temas = [
@@ -59,6 +59,14 @@ export default function Navbar({ currentUser, onOpenAdd, notifications, markAsRe
               <div className="px-4 py-2 text-sm text-gray-500 border-b">
                 Entraste como <span className="font-semibold text-gray-800">{currentUser?.nombre}</span>
               </div>
+              <MenuItem>
+                <button
+                  onClick={() => onOpenProfile?.(currentUser.id)}
+                  className="w-full flex items-center gap-2 px-4 py-3 text-sm text-gray-700 data-[focus]:bg-gray-100 border-b"
+                >
+                  <UserCircleIcon className="w-5 h-5" /> Mi perfil y diario
+                </button>
+              </MenuItem>
               <div className="px-4 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Tema</div>
               {temas.map((t) => (
                 <MenuItem key={t.id}>

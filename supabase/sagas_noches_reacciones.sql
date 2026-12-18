@@ -1,0 +1,7 @@
+-- Aplicado el 18/12/2026 en Supabase (migración "sagas_noches_reacciones").
+-- Tablas: sagas (+ peliculas.saga_id / saga_orden), noches, noche_opciones,
+-- noche_votos y reacciones. Las tablas intermedias usan clave propia (id) para
+-- que la API no las tome como relaciones directas entre películas y usuarios.
+-- Se cargaron 21 sagas con 72 películas (Hellraiser, Ju-on, A Nightmare on Elm
+-- Street, 28 Days Later, Senritsu Kaiki File Kowasugi, etc.). Las películas
+-- nuevas se suman solas a su saga según la "colección" de TMDB.

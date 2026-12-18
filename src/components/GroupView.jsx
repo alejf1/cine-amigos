@@ -15,7 +15,7 @@ function Tarjeta({ titulo, subtitulo, children }) {
   );
 }
 
-export default function GroupView({ users, movies, currentUser, onOpen }) {
+export default function GroupView({ users, movies, currentUser, onOpen, onOpenProfile }) {
   const mias = useMemo(() => afinidadesDe(currentUser.id, users, movies), [currentUser.id, users, movies]);
   const duo = useMemo(() => duoMasAfin(users, movies), [users, movies]);
   const polemicas = useMemo(() => masPolemicas(movies, 5), [movies]);
@@ -29,7 +29,7 @@ export default function GroupView({ users, movies, currentUser, onOpen }) {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Leaderboard users={users} movies={movies} />
+        <Leaderboard users={users} movies={movies} onOpenProfile={onOpenProfile} />
 
         <Tarjeta
           titulo="Tu afinidad"
@@ -39,7 +39,9 @@ export default function GroupView({ users, movies, currentUser, onOpen }) {
             {mias.map(({ usuario, porcentaje, enComun }) => (
               <li key={usuario.id}>
                 <div className="flex justify-between text-sm">
-                  <span className="font-medium">{usuario.nombre}</span>
+                  <button onClick={() => onOpenProfile(usuario.id)} className="font-medium hover:underline">
+                    {usuario.nombre}
+                  </button>
                   <span className="text-gray-600">
                     {porcentaje === null ? "Pocas en común" : <strong>{porcentaje}%</strong>}
                   </span>

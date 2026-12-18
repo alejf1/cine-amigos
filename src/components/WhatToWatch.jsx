@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ArrowPathIcon, CheckIcon } from "@heroicons/react/24/outline";
 import { StarIcon, BookmarkIcon } from "@heroicons/react/24/solid";
 import MiniPoster from "./MiniPoster";
+import MovieNight from "./MovieNight";
 import { sugerencias } from "../lib/stats";
 import { generosDisponibles, generosDe, formatearDuracion } from "../lib/generos";
 
@@ -109,6 +110,15 @@ export default function WhatToWatch({ movies, users, currentUser, userNames, onO
           </select>
         </div>
       </section>
+
+      <MovieNight
+        movies={movies}
+        users={users}
+        currentUser={currentUser}
+        userNames={userNames}
+        candidatas={lista}
+        onOpen={onOpen}
+      />
 
       {elegidos.length === 0 ? (
         <p className="text-center text-gray-500 py-8">Elegí al menos una persona.</p>

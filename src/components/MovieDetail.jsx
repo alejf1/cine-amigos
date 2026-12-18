@@ -8,6 +8,8 @@ import {
   PencilIcon,
   TrashIcon,
   PlayCircleIcon,
+  ShareIcon,
+  CheckCircleIcon,
   ClockIcon,
 } from "@heroicons/react/24/outline";
 import { BookmarkIcon as BookmarkSolid, StarIcon } from "@heroicons/react/24/solid";
@@ -16,7 +18,7 @@ import RatingHistory from "./RatingHistory";
 import Comments from "./Comments";
 import MiniPoster from "./MiniPoster";
 import { generosDe, formatearDuracion } from "../lib/generos";
-import { promedio, ratingDe, vio, quiereVer, delMismoDirector, recomendacionPorDirector } from "../lib/stats";
+import { promedio, ratingDe, vio, quiereVer, delMismoDirector, recomendacionPorDirector, peliculasDeSaga } from "../lib/stats";
 
 function fecha(iso) {
   return iso ? new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" }) : null;
@@ -43,9 +45,12 @@ export default function MovieDetail({
   onCommentsCountChange,
   movies = [],
   onOpenMovie,
+  onOpenProfile,
+  sagaNombre,
 }) {
   const [verHistorial, setVerHistorial] = useState(false);
   const [recienPuntuada, setRecienPuntuada] = useState(false);
+  const [compartido, setCompartido] = useState("");
   const [quitando, setQuitando] = useState(false);
 
   if (!movie) return null;
@@ -59,7 +64,12 @@ export default function MovieDetail({
   const prom = promedio(movie);
   const generos = generosDe(movie);
   const meta = [movie.anio, formatearDuracion(movie.duracion)].filter(Boolean).join(" · ");
-  const mismoDirector = delMismoDirector(movie, movies);
+  const saga = peliculasDeSaga(movie, movies);
+  const enSaga = new Set(saga.map((m) => m.id));
+  // "Del mismo director" no repite las que ya aparecen en la saga
+  const mismoDirector = delMismoDirector(movie, movies).filter((m) => !enSaga.has(m.id));
+  const posicionEnSaga = saga.findIndex((m) => m.id === movie.id) + 1;
+  const proximaDeSaga = saga.find((m) => m.id !== movie.id && !vio(m, uid));
   const recomendada = miRating >= 4 ? recomendacionPorDirector(movie, movies, uid) : null;
   const trailer = `https://www.youtube.com/results?search_query=${encodeURIComponent(
     `${movie.titulo} ${movie.anio || ""} trailer`,
@@ -75,6 +85,25 @@ export default function MovieDetail({
     }
     await updateRating(movie.id, uid, n);
     setRecienPuntuada(n >= 4);
+  }
+
+  // Compartir: en el celular abre el menú del sistema (WhatsApp, etc.);
+  // si no está disponible, copia el link.
+  async function compartir() {
+    const url = `${window.location.origin}/#/peliculas/p/${encodeURIComponent(movie.id)}`;
+    const texto = `${movie.titulo}${movie.anio ? ` (${movie.anio})` : ""} en Los pibes cinéfilos`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: movie.titulo, text: texto, url });
+        return;
+      }
+      await navigator.clipboard.writeText(`${texto}: ${url}`);
+      setCompartido("Link copiado");
+    } catch (err) {
+      if (err?.name === "AbortError") return; // canceló el menú de compartir
+      setCompartido("No se pudo compartir");
+    }
+    setTimeout(() => setCompartido(""), 2500);
   }
 
   async function quitar() {
@@ -240,7 +269,12 @@ export default function MovieDetail({
                       const v = vio(movie, u.id);
                       const q = quiereVer(movie, u.id);
                       return (
-                        <li key={u.id} className="flex items-center justify-between px-3 py-2 text-sm">
+                        <li key={u.id}>
+                          <button
+                            onClick={() => onOpenProfile?.(u.id)}
+                            className="w-full min-h-[44px] flex items-center justify-between px-3 py-2 text-sm text-left hover:bg-gray-50"
+                            aria-label={`Ver perfil de ${u.nombre}`}
+                          >
                           <span className="flex items-center gap-2">
                             <span className="w-7 h-7 rounded-full bg-gray-200 text-xs font-semibold flex items-center justify-center">
                               {u.nombre.charAt(0)}
@@ -261,6 +295,7 @@ export default function MovieDetail({
                               <span className="text-gray-400">No la vio</span>
                             )}
                           </span>
+                          </button>
                         </li>
                       );
                     })}
@@ -273,15 +308,74 @@ export default function MovieDetail({
                   <p className="text-sm text-gray-700 leading-relaxed">
                     {movie.sinopsis || "Sin sinopsis disponible."}
                   </p>
-                  <a
-                    href={trailer}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-3 inline-flex items-center gap-2 min-h-[44px] px-4 rounded-md bg-gray-900 text-white text-sm font-medium hover:bg-black"
-                  >
-                    <PlayCircleIcon className="w-5 h-5" /> Ver tráiler en YouTube
-                  </a>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <a
+                      href={trailer}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-md bg-gray-900 text-white text-sm font-medium hover:bg-black"
+                    >
+                      <PlayCircleIcon className="w-5 h-5" /> Ver tráiler
+                    </a>
+                    <button
+                      onClick={compartir}
+                      className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-md bg-gray-100 text-gray-800 text-sm font-medium hover:bg-gray-200"
+                    >
+                      {compartido === "Link copiado" ? <CheckCircleIcon className="w-5 h-5" /> : <ShareIcon className="w-5 h-5" />}
+                      {compartido || "Compartir"}
+                    </button>
+                  </div>
                 </section>
+
+                {saga.length > 1 && (
+                  <section>
+                    <h3 className="font-semibold">Saga: {sagaNombre || "sin nombre"}</h3>
+                    <p className="text-xs text-gray-500 mb-2">
+                      Esta es la {posicionEnSaga}ª de {saga.length} en la colección.
+                      {proximaDeSaga ? ` Te falta ver «${proximaDeSaga.titulo}».` : " Ya viste todas las demás."}
+                    </p>
+                    <ol className="divide-y rounded-lg border">
+                      {saga.map((m, i) => {
+                        const actual = m.id === movie.id;
+                        const v = vio(m, uid);
+                        const r = ratingDe(m, uid);
+                        return (
+                          <li key={m.id}>
+                            <button
+                              onClick={() => !actual && onOpenMovie?.(m)}
+                              disabled={actual}
+                              aria-current={actual ? "true" : undefined}
+                              className={`w-full min-h-[48px] flex items-center gap-3 px-3 py-2 text-left text-sm ${
+                                actual ? "bg-blue-50" : "hover:bg-gray-50"
+                              }`}
+                            >
+                              <span className="w-6 text-center font-bold text-gray-500">{i + 1}</span>
+                              <span className="min-w-0 flex-1">
+                                <span className={`block leading-snug ${actual ? "font-semibold text-blue-800" : "font-medium"}`}>
+                                  {m.titulo}
+                                </span>
+                                <span className="text-xs text-gray-500">{m.anio || ""}</span>
+                              </span>
+                              <span className="shrink-0 text-xs">
+                                {actual ? (
+                                  <span className="text-blue-700 font-medium">Estás acá</span>
+                                ) : r ? (
+                                  <span className="flex items-center gap-0.5 text-gray-700 font-medium">
+                                    {r} <StarIcon className="w-3.5 h-3.5 text-yellow-400" />
+                                  </span>
+                                ) : v ? (
+                                  <span className="text-green-700">La viste</span>
+                                ) : (
+                                  <span className="text-gray-500">Te falta</span>
+                                )}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </section>
+                )}
 
                 {mismoDirector.length > 0 && (
                   <section>
@@ -321,6 +415,7 @@ export default function MovieDetail({
                   currentUser={currentUser}
                   userNames={userNames}
                   onCountChange={(n) => onCommentsCountChange?.(movie.id, n)}
+                  onOpenProfile={onOpenProfile}
                 />
 
                 {esMia && (
