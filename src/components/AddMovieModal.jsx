@@ -5,6 +5,7 @@ import { useMovieSearch, getGenreName } from "../hooks/useMovieSearch";
 
 export default function AddMovieModal({ open, setOpen, addMovie }) {
   const [titulo, setTitulo] = useState("");
+  const [tituloOriginal, setTituloOriginal] = useState("");
   const [genero, setGenero] = useState("");
   const [anio, setAnio] = useState("");
   const [poster, setPoster] = useState("");
@@ -19,6 +20,7 @@ export default function AddMovieModal({ open, setOpen, addMovie }) {
 
   function resetForm() {
     setTitulo("");
+    setTituloOriginal("");
     setGenero("");
     setAnio("");
     setPoster("");
@@ -38,6 +40,7 @@ export default function AddMovieModal({ open, setOpen, addMovie }) {
 
     const result = await addMovie({
       titulo,
+      titulo_original: tituloOriginal || null,
       genero,
       anio: anio ? parseInt(anio) : null,
       poster,
@@ -89,6 +92,7 @@ export default function AddMovieModal({ open, setOpen, addMovie }) {
                     value={titulo}
                     onChange={e => {
                       setTitulo(e.target.value);
+                      setTituloOriginal("");
                       setIsSelecting(false);
                       setDuplicateError(""); // Limpiar error al modificar título
                     }}
@@ -125,7 +129,7 @@ export default function AddMovieModal({ open, setOpen, addMovie }) {
                               type="button"
                               onClick={() => {
                                 setDuplicateError(""); // Limpiar error al seleccionar sugerencia
-                                handleSuggestionSelect(sug, setTitulo, setGenero, setAnio, setPoster, setIsSelecting, setSinopsis, setDuracion, setDirector);
+                                handleSuggestionSelect(sug, setTitulo, setGenero, setAnio, setPoster, setIsSelecting, setSinopsis, setDuracion, setDirector, setTituloOriginal);
                               }}
                               className="text-blue-600 hover:text-blue-800 text-sm"
                               disabled={isSelecting}
@@ -192,7 +196,7 @@ export default function AddMovieModal({ open, setOpen, addMovie }) {
                       type="button"
                       onClick={() => setViewStatus("vista")}
                       className={`flex-1 py-2 rounded-md text-sm flex items-center justify-center gap-2 ${
-                        viewStatus === "vista" ? "bg-green-600 text-white" : "bg-gray-100 hover:bg-gray-200"
+                        viewStatus === "vista" ? "bg-green-700 text-white" : "bg-gray-100 hover:bg-gray-200"
                       }`}
                     >
                       <EyeIcon className="w-4 h-4" /> Sí, la vi
@@ -201,7 +205,7 @@ export default function AddMovieModal({ open, setOpen, addMovie }) {
                       type="button"
                       onClick={() => setViewStatus("no vista")}
                       className={`flex-1 py-2 rounded-md text-sm flex items-center justify-center gap-2 ${
-                        viewStatus === "no vista" ? "bg-red-500 text-white" : "bg-gray-100 hover:bg-gray-200"
+                        viewStatus === "no vista" ? "bg-red-600 text-white" : "bg-gray-100 hover:bg-gray-200"
                       }`}
                     >
                       <EyeSlashIcon className="w-4 h-4" /> No la vi

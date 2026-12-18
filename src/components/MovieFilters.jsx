@@ -27,8 +27,8 @@ export default function MovieFilters({
 }) {
   const chips = [
     { id: "all", label: "Todas", on: "bg-gray-800 text-white", off: "bg-white text-gray-700 border border-gray-200" },
-    { id: "seen", label: "Vistas", on: "bg-green-600 text-white", off: "bg-green-50 text-green-700 border border-green-100" },
-    { id: "unseen", label: "No vistas", on: "bg-red-500 text-white", off: "bg-red-50 text-red-600 border border-red-100" },
+    { id: "seen", label: "Vistas", on: "bg-green-700 text-white", off: "bg-green-50 text-green-700 border border-green-100" },
+    { id: "unseen", label: "No vistas", on: "bg-red-600 text-white", off: "bg-red-50 text-red-700 border border-red-100" },
     {
       id: "watchlist",
       label: `Quiero verla${cantidadQuieroVer ? ` (${cantidadQuieroVer})` : ""}`,
@@ -40,7 +40,7 @@ export default function MovieFilters({
       id: "ranking",
       label: "Mejor valoradas",
       Icon: StarIcon,
-      on: "bg-amber-500 text-white",
+      on: "bg-amber-700 text-white",
       off: "bg-amber-50 text-amber-700 border border-amber-100",
     },
   ];

@@ -145,7 +145,7 @@ export default function MovieDetail({
                   <button
                     onClick={() => toggleView(movie.id, uid, "vista")}
                     className={`min-h-[44px] rounded-md text-sm font-medium flex items-center justify-center gap-1.5 ${
-                      loVi ? "bg-green-600 text-white" : "bg-gray-100 text-gray-700"
+                      loVi ? "bg-green-700 text-white" : "bg-gray-100 text-gray-700"
                     }`}
                   >
                     <EyeIcon className="w-5 h-5" /> Vi
@@ -153,7 +153,7 @@ export default function MovieDetail({
                   <button
                     onClick={() => toggleView(movie.id, uid, "no vista")}
                     className={`min-h-[44px] rounded-md text-sm font-medium flex items-center justify-center gap-1.5 ${
-                      !loVi ? "bg-red-500 text-white" : "bg-gray-100 text-gray-700"
+                      !loVi ? "bg-red-600 text-white" : "bg-gray-100 text-gray-700"
                     }`}
                   >
                     <EyeSlashIcon className="w-5 h-5" /> No vi
@@ -353,6 +353,9 @@ function Datos({ meta, movie, generos, userNames }) {
   const autor = movie.agregado_por ? userNames[movie.agregado_por] : null;
   return (
     <div className="mt-1 space-y-1.5 text-sm text-gray-600">
+      {movie.titulo_original && movie.titulo_original !== movie.titulo && (
+        <p className="text-gray-500" title="Título original">{movie.titulo_original}</p>
+      )}
       {meta && <p>{meta}</p>}
       {generos.length > 0 && (
         <div className="flex flex-wrap gap-1">

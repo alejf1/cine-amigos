@@ -74,7 +74,7 @@ export default function MovieCard({
                 : rankPosition === 2
                   ? "bg-gray-300 text-gray-800"
                   : rankPosition === 3
-                    ? "bg-amber-600 text-white"
+                    ? "bg-amber-700 text-white"
                     : "bg-black/70 text-white"
             }`}
           >
@@ -131,7 +131,7 @@ export default function MovieCard({
               onClick={() => toggleView(movie.id, currentUser?.id, "vista")}
               disabled={!currentUser}
               className={`flex-1 min-h-[40px] rounded-md text-sm flex items-center justify-center gap-1.5 ${
-                vistaUsuario === "vista" ? "bg-green-600 text-white" : "bg-gray-100"
+                vistaUsuario === "vista" ? "bg-green-700 text-white" : "bg-gray-100"
               }`}
               title="Marcar como vista"
             >
@@ -141,7 +141,7 @@ export default function MovieCard({
               onClick={() => toggleView(movie.id, currentUser?.id, "no vista")}
               disabled={!currentUser}
               className={`flex-1 min-h-[40px] rounded-md text-sm flex items-center justify-center gap-1.5 ${
-                vistaUsuario === "no vista" ? "bg-red-500 text-white" : "bg-gray-100"
+                vistaUsuario === "no vista" ? "bg-red-600 text-white" : "bg-gray-100"
               }`}
               title="Marcar como no vista"
             >
@@ -169,7 +169,7 @@ export default function MovieCard({
           )}
 
           {isSingleOneStar && (
-            <div className="flex justify-center items-center text-xs text-red-500 mt-1">
+            <div className="flex justify-center items-center text-xs text-red-700 mt-1">
               <div className="flex items-center gap-1 bg-red-50 px-2 py-1 rounded">
                 <span>🤮</span>
                 <span>Posible decepción (Alguien le puso 1 ⭐)</span>

@@ -4,6 +4,7 @@ import { useMovieSearch, getGenreName } from "../hooks/useMovieSearch";
 
 export default function EditMovieModal({ open, setOpen, movie, updateMovie }) {
   const [titulo, setTitulo] = useState("");
+  const [tituloOriginal, setTituloOriginal] = useState("");
   const [genero, setGenero] = useState("");
   const [anio, setAnio] = useState("");
   const [poster, setPoster] = useState("");
@@ -18,6 +19,7 @@ export default function EditMovieModal({ open, setOpen, movie, updateMovie }) {
   useEffect(() => {
     if (open && movie) {
       setTitulo(movie.titulo || "");
+      setTituloOriginal(movie.titulo_original || "");
       setGenero(movie.genero || "");
       setAnio(movie.anio ? movie.anio.toString() : "");
       setPoster(movie.poster || "");
@@ -36,6 +38,7 @@ export default function EditMovieModal({ open, setOpen, movie, updateMovie }) {
     const updatedData = {
       id: movie.id,
       titulo,
+      titulo_original: tituloOriginal || null,
       genero,
       anio: anio ? parseInt(anio) : null,
       poster,
@@ -107,7 +110,7 @@ export default function EditMovieModal({ open, setOpen, movie, updateMovie }) {
                             </div>
                             <button 
                               type="button" 
-                              onClick={() => handleSuggestionSelect(sug, setTitulo, setGenero, setAnio, setPoster, setIsSelecting, setSinopsis, setDuracion, setDirector)} 
+                              onClick={() => handleSuggestionSelect(sug, setTitulo, setGenero, setAnio, setPoster, setIsSelecting, setSinopsis, setDuracion, setDirector, setTituloOriginal)} 
                               className="text-blue-600 hover:text-blue-800 text-sm"
                               disabled={isSelecting}
                             >

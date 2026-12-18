@@ -246,3 +246,40 @@ export function recomendacionPorDirector(movie, movies, userId) {
       a.titulo.localeCompare(b.titulo),
   )[0];
 }
+
+// --- Para vos ---
+
+/**
+ * Películas que no viste y que tus amigos más afines puntuaron con 4 o 5.
+ * Cada voto pesa según cuánto se parece ese amigo a vos al puntuar
+ * (si todavía no hay datos de afinidad con alguien, cuenta a la mitad).
+ */
+export function paraVos(userId, users, movies, cantidad = 10) {
+  const afinidadPor = Object.fromEntries(
+    afinidadesDe(userId, users, movies).map((a) => [a.usuario.id, a.porcentaje ?? 50]),
+  );
+  const amigos = users.filter((u) => u.id !== userId);
+
+  return movies
+    .filter((m) => !vio(m, userId))
+    .map((m) => {
+      let puntaje = 0;
+      let motivo = null;
+      let fans = 0;
+      for (const u of amigos) {
+        const r = ratingDe(m, u.id);
+        if (r === null || r < 4) continue;
+        const afin = afinidadPor[u.id] ?? 50;
+        const peso = (r - 3) * (afin / 100);
+        puntaje += peso;
+        fans++;
+        if (!motivo || peso > motivo.peso) motivo = { usuario: u, rating: r, porcentaje: afin, peso };
+      }
+      // Un empujón si ya la tenés en "Quiero verla"
+      if (puntaje > 0 && quiereVer(m, userId)) puntaje += 0.25;
+      return { movie: m, puntaje, motivo, fans };
+    })
+    .filter((x) => x.puntaje > 0)
+    .sort((a, b) => b.puntaje - a.puntaje || promedio(b.movie) - promedio(a.movie))
+    .slice(0, cantidad);
+}
