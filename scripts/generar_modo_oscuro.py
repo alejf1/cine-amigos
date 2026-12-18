@@ -8,7 +8,7 @@ FONDOS = {
   "bg-red-50": "#2b1a1c", "bg-red-100": "#3d2023",
   "bg-blue-50": "#172338", "bg-blue-100": "#1d2d4a",
   "bg-green-50": "#15291d", "bg-amber-50": "#2e2312", "bg-purple-50": "#261c38",
-  "hover:bg-gray-100": ELEV2, "hover:bg-gray-200": "#373e47", "data-[focus]:bg-gray-100": ELEV2,
+  "hover:bg-gray-50": ELEV, "hover:bg-gray-100": ELEV2, "hover:bg-gray-200": "#373e47", "data-[focus]:bg-gray-100": ELEV2,
   "hover:bg-blue-100": "#24385c", "hover:bg-red-100": "#4a2529",
   "hover:bg-yellow-50": "#2e2a14", "hover:bg-yellow-100": "#3a3416", "hover:bg-black": "#545d68",
 }
@@ -20,7 +20,7 @@ TEXTOS = {
   "text-red-600": "#ff8a80", "text-red-700": "#ff8a80",
   "text-green-700": "#7ee2a8", "text-amber-700": "#f5c86b", "text-purple-800": "#d2a8ff",
   "hover:text-blue-600": "#a5d0ff", "hover:text-blue-800": "#cfe5ff",
-  "hover:text-red-600": "#ffaba3", "hover:text-gray-800": "#f0f3f6",
+  "hover:text-red-600": "#ffaba3", "hover:text-gray-800": "#f0f3f6", "hover:text-gray-900": "#f0f3f6",
 }
 BORDES = {
   "border-gray-100": ELEV, "border-gray-200": BORDE, "border-gray-300": "#6e7681",

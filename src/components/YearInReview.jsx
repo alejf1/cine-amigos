@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { StarIcon } from "@heroicons/react/24/solid";
 import MiniPoster from "./MiniPoster";
-import { aniosConActividad, resumenAnual, promedio } from "../lib/stats";
+import { aniosConActividad, resumenAnual, promedio, horasDeCine, horasDelGrupo } from "../lib/stats";
 
 function Dato({ valor, etiqueta, clase = "from-blue-600 to-indigo-600" }) {
   return (
@@ -35,6 +35,8 @@ export default function YearInReview({ movies, users, currentUser, onOpen }) {
   const [anio, setAnio] = useState(() => anios[0] || new Date().getFullYear());
   const r = useMemo(() => resumenAnual(anio, currentUser, users, movies), [anio, currentUser, users, movies]);
   const p = r.personal;
+  const misHoras = useMemo(() => horasDeCine(currentUser.id, movies, anio), [currentUser.id, movies, anio]);
+  const horasGrupo = useMemo(() => horasDelGrupo(users, movies, anio), [users, movies, anio]);
   const g = r.grupo;
 
   return (
@@ -70,7 +72,7 @@ export default function YearInReview({ movies, users, currentUser, onOpen }) {
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             <Dato valor={p.votos} etiqueta={`película${p.votos !== 1 ? "s" : ""} puntuadas`} />
             <Dato
               valor={p.promedio ? p.promedio.toFixed(1) : "–"}
@@ -83,6 +85,9 @@ export default function YearInReview({ movies, users, currentUser, onOpen }) {
               etiqueta={p.mesMasActivo ? `tu mes más cinéfilo (${p.mesMasActivo.cantidad})` : "mes más activo"}
               clase="from-emerald-700 to-teal-700"
             />
+            <div className="col-span-2 md:col-span-1">
+              <Dato valor={`${misHoras} h`} etiqueta="de cine este año" clase="from-sky-700 to-cyan-800" />
+            </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -141,6 +146,9 @@ export default function YearInReview({ movies, users, currentUser, onOpen }) {
       <div className="grid grid-cols-2 gap-3">
         <Dato valor={g.cargadas} etiqueta="películas agregadas" clase="from-slate-700 to-slate-900" />
         <Dato valor={g.votos} etiqueta="votos en total" clase="from-violet-600 to-fuchsia-600" />
+        <div className="col-span-2">
+          <Dato valor={`${horasGrupo} h`} etiqueta="de cine entre todos" clase="from-sky-700 to-cyan-800" />
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">

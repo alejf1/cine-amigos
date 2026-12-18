@@ -6,6 +6,7 @@ import { useMovieSearch, getGenreName } from "../hooks/useMovieSearch";
 export default function AddMovieModal({ open, setOpen, addMovie }) {
   const [titulo, setTitulo] = useState("");
   const [tituloOriginal, setTituloOriginal] = useState("");
+  const [coleccion, setColeccion] = useState(null);
   const [genero, setGenero] = useState("");
   const [anio, setAnio] = useState("");
   const [poster, setPoster] = useState("");
@@ -21,6 +22,7 @@ export default function AddMovieModal({ open, setOpen, addMovie }) {
   function resetForm() {
     setTitulo("");
     setTituloOriginal("");
+    setColeccion(null);
     setGenero("");
     setAnio("");
     setPoster("");
@@ -41,6 +43,7 @@ export default function AddMovieModal({ open, setOpen, addMovie }) {
     const result = await addMovie({
       titulo,
       titulo_original: tituloOriginal || null,
+      coleccion,
       genero,
       anio: anio ? parseInt(anio) : null,
       poster,
@@ -93,6 +96,7 @@ export default function AddMovieModal({ open, setOpen, addMovie }) {
                     onChange={e => {
                       setTitulo(e.target.value);
                       setTituloOriginal("");
+                      setColeccion(null);
                       setIsSelecting(false);
                       setDuplicateError(""); // Limpiar error al modificar título
                     }}
@@ -129,7 +133,7 @@ export default function AddMovieModal({ open, setOpen, addMovie }) {
                               type="button"
                               onClick={() => {
                                 setDuplicateError(""); // Limpiar error al seleccionar sugerencia
-                                handleSuggestionSelect(sug, setTitulo, setGenero, setAnio, setPoster, setIsSelecting, setSinopsis, setDuracion, setDirector, setTituloOriginal);
+                                handleSuggestionSelect(sug, setTitulo, setGenero, setAnio, setPoster, setIsSelecting, setSinopsis, setDuracion, setDirector, setTituloOriginal, setColeccion);
                               }}
                               className="text-blue-600 hover:text-blue-800 text-sm"
                               disabled={isSelecting}

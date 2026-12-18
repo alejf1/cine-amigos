@@ -13,9 +13,11 @@ import WhatToWatch from "./components/WhatToWatch";
 import GroupView from "./components/GroupView";
 import YearInReview from "./components/YearInReview";
 import ForYou from "./components/ForYou";
+import Profile from "./components/Profile";
 import { useStableOrder } from "./hooks/useStableOrder";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { generosDe, generosDisponibles } from "./lib/generos";
+import { claveSaga } from "./lib/stats";
 
 const MIN_VOTOS_RANKING = 2;
 
@@ -75,6 +77,7 @@ export default function App({ preselectedUser }) {
   const [users, setUsers] = useState([]);
   const [currentUser, setCurrentUser] = useState(preselectedUser || null);
   const [movies, setMovies] = useState([]);
+  const [sagas, setSagas] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -90,7 +93,7 @@ export default function App({ preselectedUser }) {
   const reminderShownRef = useRef(false);
   const [orderVersion, setOrderVersion] = useState(0);
 
-  const { seccion, fichaId, irA, abrirFicha, cerrarFicha } = useHashRoute();
+  const { seccion, fichaId, perfilId, irA, abrirFicha, cerrarFicha, abrirPerfil, cerrarPerfil } = useHashRoute();
 
   // Carga inicial
   useEffect(() => {
@@ -162,6 +165,9 @@ export default function App({ preselectedUser }) {
         .select(SELECT_PELICULA)
         .order("titulo");
       if (movieError) throw movieError;
+
+      const { data: sagasData } = await supabase.from("sagas").select("id, nombre, coleccion_tmdb_id");
+      setSagas(sagasData || []);
 
       let notifs = [];
       if (currentUser?.id) {
@@ -240,6 +246,7 @@ export default function App({ preselectedUser }) {
 
   // Ficha abierta (por el link #/seccion/p/<id>)
   const fichaMovie = fichaId ? movies.find((m) => String(m.id) === fichaId) : null;
+  const perfilUsuario = perfilId ? users.find((u) => String(u.id) === perfilId) : null;
   const abrir = (movie) => abrirFicha(movie.id);
 
   // -------------------------------
@@ -274,7 +281,10 @@ export default function App({ preselectedUser }) {
         };
       }
 
+      const sagaId = payload.coleccion ? await resolverSaga(payload.coleccion) : null;
+
       const moviePayload = {
+        saga_id: sagaId,
         titulo: payload.titulo,
         titulo_original: payload.titulo_original || null,
         genero: payload.genero,
@@ -309,6 +319,33 @@ export default function App({ preselectedUser }) {
     } catch (err) {
       console.error("Error al agregar película:", err);
       return false;
+    }
+  }
+
+  // Busca la saga de TMDB entre las cargadas (por id o por nombre); si no está, la crea.
+  async function resolverSaga({ id, nombre }) {
+    try {
+      const existente =
+        sagas.find((s) => s.coleccion_tmdb_id === id) ||
+        sagas.find((s) => claveSaga(s.nombre) === claveSaga(nombre));
+      if (existente) {
+        if (!existente.coleccion_tmdb_id) {
+          await supabase.from("sagas").update({ coleccion_tmdb_id: id }).eq("id", existente.id);
+        }
+        return existente.id;
+      }
+      const limpio = nombre.replace(/\s*[-–]?\s*(Collection|Colecci[oó]n)\s*$/i, "");
+      const { data, error } = await supabase
+        .from("sagas")
+        .insert({ nombre: limpio, coleccion_tmdb_id: id })
+        .select("id, nombre, coleccion_tmdb_id")
+        .single();
+      if (error) throw error;
+      setSagas((prev) => [...prev, data]);
+      return data.id;
+    } catch (err) {
+      console.error("No se pudo asignar la saga:", err);
+      return null;
     }
   }
 
@@ -522,16 +559,28 @@ export default function App({ preselectedUser }) {
         markAsRead={markAsRead}
         seccion={seccion}
         irA={irA}
+        onOpenProfile={abrirPerfil}
       />
 
       {/* pb extra en el celular para que la barra inferior no tape contenido */}
       <main id="main-content" className="max-w-6xl mx-auto px-4 pt-5 md:pt-8 pb-28 md:pb-10">
         {!currentUser ? (
           <div className="text-center py-12">Por favor, seleccioná un usuario.</div>
+        ) : perfilUsuario ? (
+          <Profile
+            key={perfilUsuario.id}
+            user={perfilUsuario}
+            users={users}
+            movies={movies}
+            currentUser={currentUser}
+            onOpen={abrir}
+            onClose={cerrarPerfil}
+            onOpenProfile={abrirPerfil}
+          />
         ) : seccion === "quevemos" ? (
           <WhatToWatch movies={movies} users={users} currentUser={currentUser} userNames={userNames} onOpen={abrir} />
         ) : seccion === "grupo" ? (
-          <GroupView users={users} movies={movies} currentUser={currentUser} onOpen={abrir} />
+          <GroupView users={users} movies={movies} currentUser={currentUser} onOpen={abrir} onOpenProfile={abrirPerfil} />
         ) : seccion === "anio" ? (
           <YearInReview movies={movies} users={users} currentUser={currentUser} onOpen={abrir} />
         ) : (
@@ -611,6 +660,8 @@ export default function App({ preselectedUser }) {
         onCommentsCountChange={onCommentsCountChange}
         movies={movies}
         onOpenMovie={(m) => abrirFicha(m.id, { reemplazar: true })}
+        onOpenProfile={abrirPerfil}
+        sagaNombre={fichaMovie?.saga_id ? sagas.find((x) => x.id === fichaMovie.saga_id)?.nombre : null}
       />
 
       <AddMovieModal open={isAddModalOpen} setOpen={setIsAddModalOpen} addMovie={addMovie} />

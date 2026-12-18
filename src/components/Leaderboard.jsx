@@ -1,6 +1,6 @@
 import { StarIcon } from "@heroicons/react/24/outline";
 
-export default function Leaderboard({ users, movies }) {
+export default function Leaderboard({ users, movies, onOpenProfile }) {
   const ranking = (users || []).map(u => {
     const total = movies.length;
     const vistas = movies.filter(m => m.vistas?.some(v => v.usuario_id === u.id && v.estado === "vista")).length;
@@ -34,14 +34,19 @@ export default function Leaderboard({ users, movies }) {
       <h2 className="font-bold mb-3">🏆 Ranking del grupo</h2>
       <ul className="space-y-2">
         {ranking.map((u, idx) => (
-          <li key={u.id} className="flex justify-between items-center">
+          <li key={u.id}>
+            <button
+              onClick={() => onOpenProfile?.(u.id)}
+              className="w-full min-h-[48px] flex justify-between items-center text-left rounded-md hover:bg-gray-100 -mx-2 px-2"
+              aria-label={`Ver perfil de ${u.nombre}`}
+            >
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center">
                 {idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : idx == 3 ? "🎬" : u.nombre.charAt(0)}
               </div>
               <div>
                 <div className="font-semibold">{u.nombre}</div>
-                <div className="text-xs text-gray-400 flex items-center gap-2">
+                <div className="text-xs text-gray-500 flex items-center gap-2">
                   <span>{u.vistas || 0} vistas</span>
                   <span>•</span>
                   <span className="flex items-center gap-1">
@@ -52,6 +57,7 @@ export default function Leaderboard({ users, movies }) {
               </div>
             </div>
             <div className="text-sm font-semibold">{u.porcentaje}%</div>
+            </button>
           </li>
         ))}
       </ul>

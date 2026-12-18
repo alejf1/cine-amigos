@@ -283,3 +283,96 @@ export function paraVos(userId, users, movies, cantidad = 10) {
     .sort((a, b) => b.puntaje - a.puntaje || promedio(b.movie) - promedio(a.movie))
     .slice(0, cantidad);
 }
+
+// --- Perfil, diario y horas de cine ---
+
+/** Fecha en que alguien vio una película: la de la vista o, si no tiene, la de su primer voto. */
+export function fechaVista(m, userId) {
+  const v = m.vistas?.find((x) => x.usuario_id === userId && x.estado === "vista");
+  if (!v) return null;
+  const r = m.ratings?.find((x) => x.usuario_id === userId);
+  return v.created_at || r?.created_at || null;
+}
+
+/** Horas de películas vistas (con duración cargada); si se pasa un año, sólo las de ese año. */
+export function horasDeCine(userId, movies, anio = null) {
+  let minutos = 0;
+  for (const m of movies) {
+    if (!vio(m, userId) || !m.duracion) continue;
+    if (anio !== null) {
+      const f = fechaVista(m, userId);
+      if (!f || new Date(f).getFullYear() !== anio) continue;
+    }
+    minutos += m.duracion;
+  }
+  return Math.round(minutos / 60);
+}
+
+export function horasDelGrupo(users, movies, anio = null) {
+  return users.reduce((s, u) => s + horasDeCine(u.id, movies, anio), 0);
+}
+
+/** Resumen del perfil de una persona. */
+export function perfil(userId, users, movies) {
+  const vistas = movies.filter((m) => vio(m, userId));
+  const notas = movies.map((m) => ({ movie: m, r: m.ratings?.find((x) => x.usuario_id === userId) })).filter((x) => x.r);
+  const promedioNotas = notas.length ? notas.reduce((s, x) => s + x.r.rating, 0) / notas.length : null;
+  const favoritas = notas
+    .filter((x) => x.r.rating === 5)
+    .sort((a, b) => Date.parse(b.r.created_at || 0) - Date.parse(a.r.created_at || 0))
+    .map((x) => x.movie);
+  const conteo = {};
+  vistas.forEach((m) => generosDe(m).forEach((g) => (conteo[g] = (conteo[g] || 0) + 1)));
+  const generos = Object.entries(conteo)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([genero, cantidad]) => ({ genero, cantidad }));
+  return {
+    vistas: vistas.length,
+    puntuadas: notas.length,
+    promedio: promedioNotas,
+    horas: horasDeCine(userId, movies),
+    subidas: movies.filter((m) => m.agregado_por === userId).length,
+    favoritas,
+    generos,
+  };
+}
+
+/** Películas que a "otro" le encantaron (4-5) y "yo" no vi. */
+export function leEncantaronYNoViste(otroId, yoId, movies) {
+  return movies
+    .filter((m) => !vio(m, yoId) && (ratingDe(m, otroId) ?? 0) >= 4)
+    .sort((a, b) => ratingDe(b, otroId) - ratingDe(a, otroId) || promedio(b) - promedio(a));
+}
+
+/**
+ * Diario: lo que vio alguien, ordenado por fecha (más reciente primero).
+ * Las vistas anteriores a que se registraran fechas quedan en "sinFecha".
+ */
+export function diario(userId, movies) {
+  const conFecha = [];
+  const sinFecha = [];
+  for (const m of movies) {
+    if (!vio(m, userId)) continue;
+    const entrada = { movie: m, rating: ratingDe(m, userId), fecha: fechaVista(m, userId) };
+    (entrada.fecha ? conFecha : sinFecha).push(entrada);
+  }
+  conFecha.sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha));
+  sinFecha.sort((a, b) => a.movie.titulo.localeCompare(b.movie.titulo));
+  return { conFecha, sinFecha };
+}
+
+// --- Sagas ---
+
+/** Películas de la misma saga, en orden (el cargado a mano; si falta, por año). */
+export function peliculasDeSaga(movie, movies) {
+  if (!movie?.saga_id) return [];
+  return movies
+    .filter((m) => m.saga_id === movie.saga_id)
+    .sort((a, b) => (a.saga_orden ?? 999) - (b.saga_orden ?? 999) || (a.anio || 0) - (b.anio || 0));
+}
+
+// "A Nightmare on Elm Street Collection" → "anightmareonelmstreet"
+export function claveSaga(nombre) {
+  return normalizarNombre((nombre || "").replace(/\s*[-–]?\s*(collection|colecci[oó]n|saga|trilog[iy]a?)\s*$/i, ""));
+}

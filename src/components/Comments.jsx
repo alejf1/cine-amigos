@@ -1,14 +1,76 @@
 import { useEffect, useState } from "react";
-import { TrashIcon } from "@heroicons/react/24/outline";
+import { TrashIcon, FaceSmileIcon } from "@heroicons/react/24/outline";
 import { supabase } from "../supabaseClient";
 
 const MAX = 500;
+const EMOJIS = ["👍", "😂", "😱", "🤮"];
+const NOMBRE_EMOJI = { "👍": "me gusta", "😂": "risa", "😱": "miedo", "🤮": "asco" };
+
+/** Reacciones rápidas: tocar una ya usada la suma o la quita; el botón abre las 4 opciones. */
+function Reacciones({ comentario, currentUser, userNames, onToggle }) {
+  const [abierto, setAbierto] = useState(false);
+  const lista = comentario.reacciones || [];
+  const conteo = EMOJIS.map((e) => {
+    const quienes = lista.filter((r) => r.emoji === e).map((r) => r.usuario_id);
+    return { emoji: e, quienes, mia: quienes.includes(currentUser?.id) };
+  }).filter((x) => x.quienes.length > 0);
+
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      {conteo.map(({ emoji, quienes, mia }) => (
+        <button
+          key={emoji}
+          onClick={() => onToggle(comentario.id, emoji, mia)}
+          aria-pressed={mia}
+          title={quienes.map((id) => userNames[id] || "Alguien").join(", ")}
+          aria-label={`${NOMBRE_EMOJI[emoji]}: ${quienes.length}${mia ? ", incluida la tuya" : ""}`}
+          className={`min-h-[32px] px-2 rounded-full text-sm flex items-center gap-1 border ${
+            mia ? "bg-blue-50 border-blue-500 text-blue-800" : "bg-gray-100 border-transparent text-gray-700"
+          }`}
+        >
+          <span aria-hidden="true">{emoji}</span> {quienes.length}
+        </button>
+      ))}
+      <div className="relative">
+        <button
+          onClick={() => setAbierto((v) => !v)}
+          aria-expanded={abierto}
+          aria-label="Reaccionar"
+          className="min-h-[32px] min-w-[32px] px-1.5 rounded-full text-gray-500 hover:bg-gray-100 flex items-center justify-center"
+        >
+          <FaceSmileIcon className="w-5 h-5" />
+        </button>
+        {abierto && (
+          <div className="absolute left-0 bottom-full mb-1 z-10 flex gap-1 bg-white border rounded-full shadow-lg p-1">
+            {EMOJIS.map((e) => {
+              const mia = lista.some((r) => r.emoji === e && r.usuario_id === currentUser?.id);
+              return (
+                <button
+                  key={e}
+                  onClick={() => {
+                    onToggle(comentario.id, e, mia);
+                    setAbierto(false);
+                  }}
+                  aria-label={NOMBRE_EMOJI[e]}
+                  aria-pressed={mia}
+                  className={`w-10 h-10 rounded-full text-xl flex items-center justify-center hover:bg-gray-100 ${mia ? "bg-blue-50" : ""}`}
+                >
+                  {e}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function fechaCorta(iso) {
   return new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "short" });
 }
 
-function Comentario({ c, autor, esMio, onDelete }) {
+function Comentario({ c, autor, esMio, onDelete, onOpenProfile, currentUser, userNames, onToggleReaccion }) {
   const [revelado, setRevelado] = useState(false);
   const oculto = c.spoiler && !revelado && !esMio;
   return (
@@ -18,7 +80,9 @@ function Comentario({ c, autor, esMio, onDelete }) {
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 text-xs text-gray-500">
-          <span className="font-semibold text-gray-800">{autor || "Alguien"}</span>
+          <button onClick={() => onOpenProfile?.(c.usuario_id)} className="font-semibold text-gray-800 hover:underline">
+            {autor || "Alguien"}
+          </button>
           <span>{fechaCorta(c.created_at)}</span>
           {c.spoiler && (
             <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-medium">Spoiler</span>
@@ -43,13 +107,14 @@ function Comentario({ c, autor, esMio, onDelete }) {
         ) : (
           <p className="mt-1 text-sm text-gray-800 whitespace-pre-wrap break-words">{c.texto}</p>
         )}
+        <Reacciones comentario={c} currentUser={currentUser} userNames={userNames} onToggle={onToggleReaccion} />
       </div>
     </li>
   );
 }
 
 /** Comentarios cortos de una película. Se cargan al abrir la ficha. */
-export default function Comments({ movieId, currentUser, userNames, onCountChange }) {
+export default function Comments({ movieId, currentUser, userNames, onCountChange, onOpenProfile }) {
   const [lista, setLista] = useState([]);
   const [estado, setEstado] = useState("cargando");
   const [texto, setTexto] = useState("");
@@ -61,7 +126,7 @@ export default function Comments({ movieId, currentUser, userNames, onCountChang
     setEstado("cargando");
     supabase
       .from("comentarios")
-      .select("id, texto, spoiler, created_at, usuario_id")
+      .select("id, texto, spoiler, created_at, usuario_id, reacciones(id, emoji, usuario_id)")
       .eq("pelicula_id", movieId)
       .order("created_at", { ascending: true })
       .then(({ data, error }) => {
@@ -89,6 +154,7 @@ export default function Comments({ movieId, currentUser, userNames, onCountChang
       .insert({ pelicula_id: movieId, usuario_id: currentUser.id, texto: limpio, spoiler })
       .select("id, texto, spoiler, created_at, usuario_id")
       .single();
+    if (data) data.reacciones = [];
     setEnviando(false);
     if (error) {
       console.error("Error al publicar comentario:", error);
@@ -100,6 +166,35 @@ export default function Comments({ movieId, currentUser, userNames, onCountChang
     onCountChange?.(nueva.length);
     setTexto("");
     setSpoiler(false);
+  }
+
+  // Suma o quita una reacción; se ve al instante y se revierte si falla
+  async function toggleReaccion(comentarioId, emoji, quitar) {
+    const uid = currentUser?.id;
+    if (!uid) return;
+    const aplicar = (sacar) =>
+      setLista((prev) =>
+        prev.map((c) =>
+          c.id !== comentarioId
+            ? c
+            : {
+                ...c,
+                reacciones: sacar
+                  ? (c.reacciones || []).filter((r) => !(r.emoji === emoji && r.usuario_id === uid))
+                  : [...(c.reacciones || []), { id: `tmp-${emoji}`, emoji, usuario_id: uid }],
+              },
+        ),
+      );
+    aplicar(quitar);
+    const { error } = quitar
+      ? await supabase.from("reacciones").delete().eq("comentario_id", comentarioId).eq("usuario_id", uid).eq("emoji", emoji)
+      : await supabase
+          .from("reacciones")
+          .upsert({ comentario_id: comentarioId, usuario_id: uid, emoji }, { onConflict: "comentario_id,usuario_id,emoji" });
+    if (error) {
+      console.error("Error con la reacción:", error);
+      aplicar(!quitar);
+    }
   }
 
   async function borrar(id) {
@@ -135,6 +230,10 @@ export default function Comments({ movieId, currentUser, userNames, onCountChang
               autor={userNames[c.usuario_id]}
               esMio={c.usuario_id === currentUser?.id}
               onDelete={borrar}
+              onOpenProfile={onOpenProfile}
+              currentUser={currentUser}
+              userNames={userNames}
+              onToggleReaccion={toggleReaccion}
             />
           ))}
         </ul>

@@ -66,7 +66,8 @@ export function useMovieSearch(titulo, isSelecting = false, setIsSelecting) {
     setSinopsis,
     setDuracion,
     setDirector,
-    setTituloOriginal = () => {}
+    setTituloOriginal = () => {},
+    setColeccion = () => {}
   ) => {
     // Título principal: el original si está en letras latinas; si no (japonés,
     // coreano, etc.), el título internacional en inglés, y el original aparte.
@@ -75,6 +76,7 @@ export function useMovieSearch(titulo, isSelecting = false, setIsSelecting) {
 
     setIsSelecting(true);
     setSuggestions([]);
+    setColeccion(null);
 
     setTitulo(originalEsLatino ? original : suggestion.title || original);
     setTituloOriginal(originalEsLatino ? "" : original);
@@ -114,6 +116,19 @@ export function useMovieSearch(titulo, isSelecting = false, setIsSelecting) {
         `https://api.themoviedb.org/3/movie/${movieId}/credits?api_key=${apiKey}&language=es-ES`
       );
       const credits = await creditsResponse.json();
+      // Saga: TMDB la llama "colección". Se pide el nombre en inglés para
+      // poder emparejarla con las sagas ya cargadas.
+      if (details.belongs_to_collection) {
+        try {
+          const enRes = await fetch(`https://api.themoviedb.org/3/movie/${movieId}?api_key=${apiKey}&language=en-US`);
+          const en = await enRes.json();
+          const col = en.belongs_to_collection || details.belongs_to_collection;
+          setColeccion({ id: col.id, nombre: col.name });
+        } catch {
+          setColeccion({ id: details.belongs_to_collection.id, nombre: details.belongs_to_collection.name });
+        }
+      }
+
       const persona = credits.crew?.find(person => person.job === 'Director');
       setDirector(persona ? await nombreEnLetrasLatinas(persona, apiKey) : 'Desconocido');
 
