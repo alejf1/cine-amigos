@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { ArrowPathIcon, CheckIcon } from "@heroicons/react/24/outline";
+import { ArrowPathIcon, CheckIcon, SparklesIcon } from "@heroicons/react/24/outline";
 import { StarIcon, BookmarkIcon } from "@heroicons/react/24/solid";
 import MiniPoster from "./MiniPoster";
 import MovieNight from "./MovieNight";
+import Ruleta from "./Ruleta";
 import { sugerencias } from "../lib/stats";
 import { generosDisponibles, generosDe, formatearDuracion } from "../lib/generos";
 
@@ -24,6 +25,7 @@ export default function WhatToWatch({ movies, users, currentUser, userNames, onO
   const [genero, setGenero] = useState("");
   const [duracionMax, setDuracionMax] = useState(0);
   const [indice, setIndice] = useState(0);
+  const [ruleta, setRuleta] = useState(false);
 
   const generos = useMemo(() => generosDisponibles(movies), [movies]);
   const lista = useMemo(
@@ -182,6 +184,14 @@ export default function WhatToWatch({ movies, users, currentUser, userNames, onO
                   >
                     <ArrowPathIcon className="w-4 h-4" /> Otra
                   </button>
+                  {lista.length >= 3 && (
+                    <button
+                      onClick={() => setRuleta(true)}
+                      className="col-span-2 min-h-[44px] rounded-md border-2 border-red-600 text-red-700 text-sm font-semibold hover:bg-red-50 flex items-center justify-center gap-1.5"
+                    >
+                      <SparklesIcon className="w-5 h-5" /> Que decida la ruleta
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -209,6 +219,16 @@ export default function WhatToWatch({ movies, users, currentUser, userNames, onO
           )}
         </>
       )}
+
+      <Ruleta
+        open={ruleta}
+        onClose={() => setRuleta(false)}
+        candidatas={lista.slice(0, 12)}
+        onOpen={(m) => {
+          setRuleta(false);
+          onOpen(m);
+        }}
+      />
     </div>
   );
 }

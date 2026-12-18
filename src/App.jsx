@@ -5,7 +5,7 @@ import { BottomNav } from "./components/SectionNav";
 import MovieGrid from "./components/MovieGrid";
 import MovieFilters from "./components/MovieFilters";
 import MovieDetail from "./components/MovieDetail";
-import AddMovieModal from "./components/AddMovieModal";
+import AddMovieSheet from "./components/AddMovieSheet";
 import EditMovieModal from "./components/EditMovieModal";
 import UserStats from "./components/UserStats";
 import RatingReminderModal from "./components/RatingReminderModal";
@@ -80,6 +80,7 @@ export default function App({ preselectedUser }) {
   const [sagas, setSagas] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [agregarTmdbId, setAgregarTmdbId] = useState(null); // abrir "Agregar" ya con una película elegida
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [movieToEdit, setMovieToEdit] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -197,6 +198,8 @@ export default function App({ preselectedUser }) {
   }
 
   // Diccionario id → nombre
+  const sagasRef = useRef(sagas);
+  sagasRef.current = sagas;
   const userNames = useMemo(() => Object.fromEntries(users.map((u) => [u.id, u.nombre])), [users]);
   const generos = useMemo(() => generosDisponibles(movies), [movies]);
   const cantidadQuieroVer = useMemo(
@@ -277,6 +280,7 @@ export default function App({ preselectedUser }) {
         const quien = userNames[existing.agregado_por] || "alguien del grupo";
         return {
           duplicate: true,
+          id: existing.id,
           mensaje: `"${existing.titulo}" ya fue cargada por ${quien}.`,
         };
       }
@@ -315,7 +319,7 @@ export default function App({ preselectedUser }) {
 
       const newMovie = { ...normalizar(movieData), vistas: newVistas };
       setMovies((prev) => [newMovie, ...prev]);
-      return true;
+      return { ok: true, id: newMovie.id };
     } catch (err) {
       console.error("Error al agregar película:", err);
       return false;
@@ -325,9 +329,11 @@ export default function App({ preselectedUser }) {
   // Busca la saga de TMDB entre las cargadas (por id o por nombre); si no está, la crea.
   async function resolverSaga({ id, nombre }) {
     try {
+      // sagasRef: al sumar varias partes seguidas, la saga recién creada ya cuenta
+      const lista = sagasRef.current;
       const existente =
-        sagas.find((s) => s.coleccion_tmdb_id === id) ||
-        sagas.find((s) => claveSaga(s.nombre) === claveSaga(nombre));
+        lista.find((s) => s.coleccion_tmdb_id === id) ||
+        lista.find((s) => claveSaga(s.nombre) === claveSaga(nombre));
       if (existente) {
         if (!existente.coleccion_tmdb_id) {
           await supabase.from("sagas").update({ coleccion_tmdb_id: id }).eq("id", existente.id);
@@ -341,6 +347,7 @@ export default function App({ preselectedUser }) {
         .select("id, nombre, coleccion_tmdb_id")
         .single();
       if (error) throw error;
+      sagasRef.current = [...sagasRef.current, data];
       setSagas((prev) => [...prev, data]);
       return data.id;
     } catch (err) {
@@ -554,7 +561,10 @@ export default function App({ preselectedUser }) {
     <div className="min-h-screen bg-gray-50">
       <Navbar
         currentUser={currentUser}
-        onOpenAdd={() => setIsAddModalOpen(true)}
+        onOpenAdd={() => {
+          setAgregarTmdbId(null);
+          setIsAddModalOpen(true);
+        }}
         notifications={notifications}
         markAsRead={markAsRead}
         seccion={seccion}
@@ -661,10 +671,33 @@ export default function App({ preselectedUser }) {
         movies={movies}
         onOpenMovie={(m) => abrirFicha(m.id, { reemplazar: true })}
         onOpenProfile={abrirPerfil}
+        onAddFromTmdb={(tmdbId) => {
+          cerrarFicha();
+          setAgregarTmdbId(tmdbId);
+          setIsAddModalOpen(true);
+        }}
         sagaNombre={fichaMovie?.saga_id ? sagas.find((x) => x.id === fichaMovie.saga_id)?.nombre : null}
       />
 
-      <AddMovieModal open={isAddModalOpen} setOpen={setIsAddModalOpen} addMovie={addMovie} />
+      <AddMovieSheet
+        open={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        inicialTmdbId={agregarTmdbId}
+        movies={movies}
+        userNames={userNames}
+        currentUser={currentUser}
+        addMovie={addMovie}
+        updateRating={updateRating}
+        setWatchlist={setWatchlist}
+        onAdded={(id) => {
+          setIsAddModalOpen(false);
+          abrirFicha(id);
+        }}
+        onOpenExisting={(id) => {
+          setIsAddModalOpen(false);
+          abrirFicha(id);
+        }}
+      />
       <EditMovieModal
         open={isEditModalOpen}
         setOpen={setIsEditModalOpen}

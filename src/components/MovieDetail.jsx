@@ -17,6 +17,7 @@ import StarRating from "./StarRating";
 import RatingHistory from "./RatingHistory";
 import Comments from "./Comments";
 import MiniPoster from "./MiniPoster";
+import MasDelDirector from "./MasDelDirector";
 import { generosDe, formatearDuracion } from "../lib/generos";
 import { promedio, ratingDe, vio, quiereVer, delMismoDirector, recomendacionPorDirector, peliculasDeSaga } from "../lib/stats";
 
@@ -47,6 +48,7 @@ export default function MovieDetail({
   onOpenMovie,
   onOpenProfile,
   sagaNombre,
+  onAddFromTmdb,
 }) {
   const [verHistorial, setVerHistorial] = useState(false);
   const [recienPuntuada, setRecienPuntuada] = useState(false);
@@ -408,6 +410,10 @@ export default function MovieDetail({
                       </div>
                     </div>
                   </section>
+                )}
+
+                {onAddFromTmdb && (
+                  <MasDelDirector key={movie.director} director={movie.director} movies={movies} onAdd={onAddFromTmdb} />
                 )}
 
                 <Comments
