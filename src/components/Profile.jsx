@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { StarIcon } from "@heroicons/react/24/solid";
 import MiniPoster from "./MiniPoster";
+import CaraACara from "./CaraACara";
 import { supabase } from "../supabaseClient";
 import { perfil, afinidad, afinidadesDe, leEncantaronYNoViste, diario, MIN_EN_COMUN } from "../lib/stats";
 
@@ -151,10 +152,15 @@ export default function Profile({ user, users, movies, currentUser, onOpen, onCl
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-lg" role="tablist" aria-label="Secciones del perfil">
+      <div
+        className={`grid ${esYo ? "grid-cols-2" : "grid-cols-3"} gap-1 sm:gap-2 p-1 bg-gray-100 rounded-lg`}
+        role="tablist"
+        aria-label="Secciones del perfil"
+      >
         {[
           { id: "resumen", label: "Resumen" },
           { id: "diario", label: `Diario (${dia.conFecha.length + dia.sinFecha.length})` },
+          ...(esYo ? [] : [{ id: "cara", label: "Cara a cara" }]),
         ].map((t) => (
           <button
             key={t.id}
@@ -170,7 +176,9 @@ export default function Profile({ user, users, movies, currentUser, onOpen, onCl
         ))}
       </div>
 
-      {pestania === "resumen" ? (
+      {pestania === "cara" && !esYo ? (
+        <CaraACara yo={currentUser} otro={user} movies={movies} onOpen={onOpen} />
+      ) : pestania === "resumen" ? (
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <Dato valor={datos.vistas} etiqueta="películas vistas" />

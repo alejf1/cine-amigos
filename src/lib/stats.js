@@ -195,6 +195,7 @@ export function resumenAnual(anio, user, users, movies) {
 export function sugerencias(movies, elegidos, { genero = "", duracionMax = 0 } = {}) {
   return movies
     .filter((m) => !elegidos.some((id) => vio(m, id)))
+    .filter((m) => !m.anio || m.anio <= new Date().getFullYear()) // las que todavía no se estrenaron, no
     .filter((m) => !genero || generosDe(m).includes(genero))
     .filter((m) => !duracionMax || (m.duracion && m.duracion <= duracionMax))
     .map((m) => {
@@ -375,4 +376,69 @@ export function peliculasDeSaga(movie, movies) {
 // "A Nightmare on Elm Street Collection" → "anightmareonelmstreet"
 export function claveSaga(nombre) {
   return normalizarNombre((nombre || "").replace(/\s*[-–]?\s*(collection|colecci[oó]n|saga|trilog[iy]a?)\s*$/i, ""));
+}
+
+// --- Cara a cara ---
+
+/**
+ * Comparación entre dos personas del grupo.
+ * Usa sólo las películas que los dos puntuaron para coincidencias, desacuerdos y exigencia.
+ */
+export function caraACara(yoId, otroId, movies) {
+  const ambas = [];
+  for (const m of movies) {
+    const a = ratingDe(m, yoId);
+    const b = ratingDe(m, otroId);
+    if (a && b) ambas.push({ movie: m, yo: a, otro: b, dif: Math.abs(a - b) });
+  }
+  const prom = (k) => (ambas.length ? ambas.reduce((s, x) => s + x[k], 0) / ambas.length : null);
+  const vistasPor = (id) => movies.filter((m) => vio(m, id));
+  const vistasYo = vistasPor(yoId);
+  const vistasOtro = vistasPor(otroId);
+  const idsOtro = new Set(vistasOtro.map((m) => m.id));
+  const juntas = vistasYo.filter((m) => idsOtro.has(m.id)).length;
+
+  return {
+    enComun: ambas.length,
+    vistasAmbos: juntas,
+    afinidad: afinidad(movies, yoId, otroId),
+    promedioYo: prom("yo"),
+    promedioOtro: prom("otro"),
+    // Mismas estrellas, de las mejor puntuadas a las peores
+    coincidencias: ambas
+      .filter((x) => x.dif === 0)
+      .sort((a, b) => b.yo - a.yo || promedio(b.movie) - promedio(a.movie)),
+    // Diferencias de 2 estrellas o más, de la mayor a la menor
+    desacuerdos: ambas.filter((x) => x.dif >= 2).sort((a, b) => b.dif - a.dif || b.yo + b.otro - (a.yo + a.otro)),
+    // Lo que a uno le encantó y el otro no vio
+    paraVos: leEncantaronYNoViste(otroId, yoId, movies),
+    paraElOtro: leEncantaronYNoViste(yoId, otroId, movies),
+  };
+}
+
+// --- Próximos estrenos ---
+
+/**
+ * Directores que más le gustan al grupo: promedio de todas las puntuaciones
+ * de sus películas cargadas. Cuentan con 3 votos o más y promedio de 3 o más.
+ * Devuelve [{ nombre, promedio, votos, mejor }] (mejor = su película mejor puntuada).
+ */
+export function directoresFavoritos(movies, cantidad = 8) {
+  const grupos = new Map();
+  for (const m of movies) {
+    const clave = normalizarNombre(m.director);
+    if (!clave || clave === "desconocido") continue;
+    const votos = m.ratings?.map((r) => r.rating) || [];
+    const g = grupos.get(clave) || { nombre: m.director, suma: 0, votos: 0, mejor: null };
+    g.suma += votos.reduce((s, x) => s + x, 0);
+    g.votos += votos.length;
+    if (votos.length && (!g.mejor || promedio(m) > promedio(g.mejor))) g.mejor = m;
+    grupos.set(clave, g);
+  }
+  return [...grupos.values()]
+    .filter((g) => g.votos >= 3)
+    .map((g) => ({ nombre: g.nombre, promedio: g.suma / g.votos, votos: g.votos, mejor: g.mejor }))
+    .filter((g) => g.promedio >= 3)
+    .sort((a, b) => b.promedio - a.promedio || b.votos - a.votos)
+    .slice(0, cantidad);
 }
