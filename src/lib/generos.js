@@ -38,6 +38,7 @@ const ETIQUETAS = {
   "tv movie": "Película de TV",
   "película de tv": "Película de TV",
   thriller: "Suspenso",
+  suspense: "Suspenso",
   suspenso: "Suspenso",
   war: "Bélica",
   guerra: "Bélica",
