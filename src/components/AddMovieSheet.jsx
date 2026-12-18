@@ -17,6 +17,9 @@ import { formatearDuracion } from "../lib/generos";
 
 const GENEROS = ["Acción", "Animación", "Aventura", "Bélica", "Ciencia ficción", "Comedia", "Crimen", "Documental", "Drama", "Familia", "Fantasía", "Historia", "Misterio", "Música", "Romance", "Suspenso", "Terror", "Western"];
 
+const fechaLarga = (iso) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" });
+
 const VACIO_MANUAL = { titulo: "", anio: "", genero: "", director: "", duracion: "", poster: "", sinopsis: "" };
 
 /** "¿La viste?": La vi / No la vi / Quiero verla */
@@ -62,6 +65,7 @@ export default function AddMovieSheet({
   onAdded,
   onOpenExisting,
   inicialTmdbId = null, // si viene, arranca directamente en esa película
+  inicialEstado = "vista",
 }) {
   const [paso, setPaso] = useState("buscar"); // buscar | confirmar | manual
   const [texto, setTexto] = useState("");
@@ -90,6 +94,7 @@ export default function AddMovieSheet({
     setGuardando("");
     setManual(VACIO_MANUAL);
     if (inicialTmdbId) elegir({ id: inicialTmdbId });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al abrir
   }, [open, inicialTmdbId]);
 
   // Cursor directo en la búsqueda (Headless UI no lo hace en pantallas táctiles)
@@ -133,13 +138,14 @@ export default function AddMovieSheet({
     setDetalle(null);
     setPartes([]);
     setExtras([]);
-    setEstado("vista");
+    setEstado(inicialEstado);
     setRating(0);
     setError("");
     setCargandoDetalle(true);
     try {
       const d = await armarPelicula(r.id);
       setDetalle(d);
+      if (!d.estrenada) setEstado("quiero"); // no se puede haber visto algo que no salió
       if (d.coleccion) {
         partesDeSaga(d.coleccion.id)
           .then((ps) => setPartes(ps.filter((p) => p.id !== d.tmdbId)))
@@ -384,16 +390,25 @@ export default function AddMovieSheet({
                       </div>
                     ) : (
                       <>
-                        <section>
-                          <h3 className="font-semibold mb-2">¿La viste?</h3>
-                          <EstadoVista valor={estado} onChange={setEstado} />
-                          {estado === "vista" && (
-                            <div className="mt-3">
-                              <p className="text-sm text-gray-600 text-center">Puntuala ahora (opcional)</p>
-                              <StarRating value={rating} onChange={(n) => setRating(n === rating ? 0 : n)} size="lg" />
-                            </div>
-                          )}
-                        </section>
+                        {detalle.estrenada ? (
+                          <section>
+                            <h3 className="font-semibold mb-2">¿La viste?</h3>
+                            <EstadoVista valor={estado} onChange={setEstado} />
+                            {estado === "vista" && (
+                              <div className="mt-3">
+                                <p className="text-sm text-gray-600 text-center">Puntuala ahora (opcional)</p>
+                                <StarRating value={rating} onChange={(n) => setRating(n === rating ? 0 : n)} size="lg" />
+                              </div>
+                            )}
+                          </section>
+                        ) : (
+                          <p className="rounded-xl bg-blue-50 text-blue-700 text-sm px-3 py-2">
+                            {detalle.estreno
+                              ? `Se estrena el ${fechaLarga(detalle.estreno)}.`
+                              : "Todavía no tiene fecha de estreno."}{" "}
+                            Queda en tu lista de Quiero verla.
+                          </p>
+                        )}
 
                         {detalle.coleccion && partes.length > 0 && (
                           <section>

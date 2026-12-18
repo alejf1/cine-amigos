@@ -80,7 +80,9 @@ export default function App({ preselectedUser }) {
   const [sagas, setSagas] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [agregarTmdbId, setAgregarTmdbId] = useState(null); // abrir "Agregar" ya con una película elegida
+  // Abrir "Agregar" ya con una película elegida (y cómo marcarla de entrada)
+  const [agregarTmdbId, setAgregarTmdbId] = useState(null);
+  const [agregarEstado, setAgregarEstado] = useState("vista");
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [movieToEdit, setMovieToEdit] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -563,6 +565,7 @@ export default function App({ preselectedUser }) {
         currentUser={currentUser}
         onOpenAdd={() => {
           setAgregarTmdbId(null);
+          setAgregarEstado("vista");
           setIsAddModalOpen(true);
         }}
         notifications={notifications}
@@ -588,7 +591,18 @@ export default function App({ preselectedUser }) {
             onOpenProfile={abrirPerfil}
           />
         ) : seccion === "quevemos" ? (
-          <WhatToWatch movies={movies} users={users} currentUser={currentUser} userNames={userNames} onOpen={abrir} />
+          <WhatToWatch
+                movies={movies}
+                users={users}
+                currentUser={currentUser}
+                userNames={userNames}
+                onOpen={abrir}
+                onAddFromTmdb={(tmdbId) => {
+                  setAgregarTmdbId(tmdbId);
+                  setAgregarEstado("quiero");
+                  setIsAddModalOpen(true);
+                }}
+              />
         ) : seccion === "grupo" ? (
           <GroupView users={users} movies={movies} currentUser={currentUser} onOpen={abrir} onOpenProfile={abrirPerfil} />
         ) : seccion === "anio" ? (
@@ -674,6 +688,7 @@ export default function App({ preselectedUser }) {
         onAddFromTmdb={(tmdbId) => {
           cerrarFicha();
           setAgregarTmdbId(tmdbId);
+          setAgregarEstado("vista");
           setIsAddModalOpen(true);
         }}
         sagaNombre={fichaMovie?.saga_id ? sagas.find((x) => x.id === fichaMovie.saga_id)?.nombre : null}
@@ -683,6 +698,7 @@ export default function App({ preselectedUser }) {
         open={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         inicialTmdbId={agregarTmdbId}
+        inicialEstado={agregarEstado}
         movies={movies}
         userNames={userNames}
         currentUser={currentUser}

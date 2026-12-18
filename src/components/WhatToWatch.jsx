@@ -4,6 +4,7 @@ import { StarIcon, BookmarkIcon } from "@heroicons/react/24/solid";
 import MiniPoster from "./MiniPoster";
 import MovieNight from "./MovieNight";
 import Ruleta from "./Ruleta";
+import ProximosEstrenos from "./ProximosEstrenos";
 import { sugerencias } from "../lib/stats";
 import { generosDisponibles, generosDe, formatearDuracion } from "../lib/generos";
 
@@ -20,7 +21,7 @@ function nombres(lista) {
 }
 
 /** "¿Qué vemos hoy?": propone películas que nadie de los elegidos vio. */
-export default function WhatToWatch({ movies, users, currentUser, userNames, onOpen }) {
+export default function WhatToWatch({ movies, users, currentUser, userNames, onOpen, onAddFromTmdb }) {
   const [elegidos, setElegidos] = useState(currentUser ? [currentUser.id] : []);
   const [genero, setGenero] = useState("");
   const [duracionMax, setDuracionMax] = useState(0);
@@ -219,6 +220,8 @@ export default function WhatToWatch({ movies, users, currentUser, userNames, onO
           )}
         </>
       )}
+
+      {onAddFromTmdb && <ProximosEstrenos movies={movies} onAdd={onAddFromTmdb} />}
 
       <Ruleta
         open={ruleta}

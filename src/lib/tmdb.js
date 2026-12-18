@@ -60,8 +60,11 @@ export async function armarPelicula(tmdbId) {
   const generos = [...new Set((es.genres || []).map((g) => traducirGenero(g.name)).filter(Boolean))];
   const col = en?.belongs_to_collection || es.belongs_to_collection;
 
+  const hoy = new Date().toISOString().slice(0, 10);
   return {
     tmdbId,
+    estreno: es.release_date || "",
+    estrenada: !!es.release_date && es.release_date <= hoy,
     titulo: originalEsLatino ? original : tituloIntl,
     titulo_original: originalEsLatino ? null : original,
     anio: anioDe(es.release_date),
@@ -90,8 +93,8 @@ export async function partesDeSaga(coleccionId) {
     }));
 }
 
-/** Películas dirigidas por alguien, de la más nueva a la más vieja. */
-export async function peliculasDelDirector(nombre) {
+/** Todo lo que dirigió alguien según TMDB (incluye proyectos sin fecha). */
+async function creditosDeDirector(nombre) {
   const busq = await tmdb("/search/person", { query: nombre });
   const clave = normalizarNombre(nombre);
   const candidatos = busq.results || [];
@@ -103,15 +106,61 @@ export async function peliculasDelDirector(nombre) {
   const cred = await tmdb(`/person/${persona.id}/movie_credits`, { language: "es-ES" });
   const vistos = new Set();
   return (cred.crew || [])
-    .filter((c) => c.job === "Director" && c.release_date && !vistos.has(c.id) && vistos.add(c.id))
-    .sort((a, b) => b.release_date.localeCompare(a.release_date))
+    .filter((c) => c.job === "Director" && !vistos.has(c.id) && vistos.add(c.id))
     .map((c) => ({
       id: c.id,
       titulo: c.title,
       tituloOriginal: c.original_title,
+      fecha: c.release_date || "",
       anio: anioDe(c.release_date),
       poster: POSTER(c.poster_path, "w154"),
     }));
+}
+
+/** Películas ya estrenadas de un director, de la más nueva a la más vieja. */
+export async function peliculasDelDirector(nombre) {
+  const hoy = new Date().toISOString().slice(0, 10);
+  return (await creditosDeDirector(nombre))
+    .filter((c) => c.fecha && c.fecha <= hoy)
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+
+const CACHE_ESTRENOS = "estrenos-v1";
+const UN_DIA = 24 * 60 * 60 * 1000;
+
+/**
+ * Próximos estrenos de una lista de directores: las que todavía no salieron
+ * (primero las que tienen fecha, de la más cercana a la más lejana; después las
+ * anunciadas sin fecha). Se guarda un día en el navegador para no repetir consultas.
+ */
+export async function proximosEstrenos(directores) {
+  const nombres = directores.map((d) => d.nombre);
+  const firma = nombres.map(normalizarNombre).sort().join("|");
+  try {
+    const guardado = JSON.parse(localStorage.getItem(CACHE_ESTRENOS) || "null");
+    if (guardado && guardado.firma === firma && Date.now() - guardado.cuando < UN_DIA) return guardado.lista;
+  } catch {
+    /* sin caché */
+  }
+  const hoy = new Date().toISOString().slice(0, 10);
+  const porDirector = await Promise.all(
+    nombres.map((nombre) =>
+      creditosDeDirector(nombre)
+        .then((cs) => cs.filter((c) => !c.fecha || c.fecha > hoy).map((c) => ({ ...c, director: nombre })))
+        .catch(() => []),
+    ),
+  );
+  const vistos = new Set();
+  const lista = porDirector
+    .flat()
+    .filter((c) => !vistos.has(c.id) && vistos.add(c.id))
+    .sort((a, b) => (a.fecha && b.fecha ? a.fecha.localeCompare(b.fecha) : a.fecha ? -1 : b.fecha ? 1 : 0));
+  try {
+    localStorage.setItem(CACHE_ESTRENOS, JSON.stringify({ firma, cuando: Date.now(), lista }));
+  } catch {
+    /* sin caché */
+  }
+  return lista;
 }
 
 /**
