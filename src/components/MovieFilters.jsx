@@ -52,7 +52,7 @@ export default function MovieFilters({
         <input
           type="search"
           inputMode="search"
-          placeholder="Buscar por título o director…"
+          placeholder="Buscar por título, director, género o año…"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full pl-10 pr-10 min-h-[44px] rounded-lg text-base sm:text-sm border border-gray-300 bg-white focus:border-blue-500 focus:outline-none"
