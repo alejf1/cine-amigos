@@ -16,7 +16,8 @@ import ForYou from "./components/ForYou";
 import Profile from "./components/Profile";
 import { useStableOrder } from "./hooks/useStableOrder";
 import { useHashRoute } from "./hooks/useHashRoute";
-import { generosDe, generosDisponibles } from "./lib/generos";
+import { generosDe, generosDisponibles, generoTexto } from "./lib/generos";
+import { puntajePelicula } from "./lib/busqueda";
 import { claveSaga } from "./lib/stats";
 
 const MIN_VOTOS_RANKING = 2;
@@ -83,6 +84,7 @@ export default function App({ preselectedUser }) {
   // Abrir "Agregar" ya con una película elegida (y cómo marcarla de entrada)
   const [agregarTmdbId, setAgregarTmdbId] = useState(null);
   const [agregarEstado, setAgregarEstado] = useState("vista");
+  const [agregarTexto, setAgregarTexto] = useState("");
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [movieToEdit, setMovieToEdit] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -211,6 +213,11 @@ export default function App({ preselectedUser }) {
 
   // Filtrar películas según el estado de vista del usuario actual
   const busqueda = searchTerm.trim().toLowerCase();
+  // Búsqueda flexible: puntaje por película (0 = no coincide), calculado una vez por texto
+  const puntajes = useMemo(() => {
+    if (!busqueda) return null;
+    return new Map(movies.map((m) => [m.id, puntajePelicula(busqueda, m, generoTexto(m))]));
+  }, [busqueda, movies]);
   const matchesFilter = (movie) => {
     const vistaUsuario = movie.vistas?.find((v) => v.usuario_id === currentUser?.id)?.estado;
 
@@ -221,11 +228,7 @@ export default function App({ preselectedUser }) {
       (filter === "watchlist" && vistaUsuario !== "vista" && movie.quiero_ver.includes(currentUser?.id)) ||
       (filter === "ranking" && (movie.ratings?.length || 0) >= MIN_VOTOS_RANKING);
 
-    const matchesSearch =
-      !busqueda ||
-      movie.titulo.toLowerCase().includes(busqueda) ||
-      (movie.titulo_original || "").toLowerCase().includes(busqueda) ||
-      (movie.director || "").toLowerCase().includes(busqueda);
+    const matchesSearch = !puntajes || (puntajes.get(movie.id) || 0) > 0;
 
     const matchesGenero = !genero || generosDe(movie).includes(genero);
 
@@ -234,15 +237,60 @@ export default function App({ preselectedUser }) {
 
   // El orden se fija al elegir filtro, género, orden o buscar, y no cambia al
   // votar o marcar. Tocar de nuevo el filtro activo vuelve a ordenar.
-  const ordenEfectivo = filter === "ranking" ? "ranking" : orden;
+  // Mientras se busca, primero lo que mejor coincide (salvo en el ranking)
+  const ordenEfectivo = filter === "ranking" ? "ranking" : puntajes && orden === "sugerido" ? "relevancia" : orden;
+  const compararRelevancia = (a, b) =>
+    (puntajes?.get(b.id) || 0) - (puntajes?.get(a.id) || 0) || compararPorVistas(a, b);
   const orderKey = `${filter}|${searchTerm}|${genero}|${ordenEfectivo}|${orderVersion}`;
   const filteredMovies = useStableOrder(
     movies,
     matchesFilter,
-    ordenEfectivo === "ranking" ? compararRanking : COMPARADORES[orden] || compararPorVistas,
+    ordenEfectivo === "ranking"
+      ? compararRanking
+      : ordenEfectivo === "relevancia"
+        ? compararRelevancia
+        : COMPARADORES[orden] || compararPorVistas,
     orderKey,
     filter === "ranking",
   );
+
+  // Sin resultados al buscar: ¿hay en otros filtros? Si no, ofrecer buscarla para agregar
+  let sinResultadosBusqueda;
+  if (puntajes && filteredMovies.length === 0) {
+    const enTodas = movies.filter((m) => puntajes.get(m.id) > 0).length;
+    sinResultadosBusqueda =
+      enTodas > 0 && (filter !== "all" || genero) ? (
+        <div className="space-y-3">
+          <p>
+            No hay resultados con este filtro, pero hay {enTodas} en todas las películas.
+          </p>
+          <button
+            onClick={() => {
+              setGenero("");
+              selectFilter("all");
+            }}
+            className="min-h-[44px] px-4 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
+          >
+            Ver en todas
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p>No encontramos «{searchTerm.trim()}» entre las películas cargadas.</p>
+          <button
+            onClick={() => {
+              setAgregarTmdbId(null);
+              setAgregarEstado("vista");
+              setAgregarTexto(searchTerm.trim());
+              setIsAddModalOpen(true);
+            }}
+            className="min-h-[44px] px-4 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
+          >
+            Buscarla para agregarla
+          </button>
+        </div>
+      );
+  }
 
   function selectFilter(nuevo) {
     setFilter(nuevo);
@@ -566,6 +614,7 @@ export default function App({ preselectedUser }) {
         onOpenAdd={() => {
           setAgregarTmdbId(null);
           setAgregarEstado("vista");
+          setAgregarTexto("");
           setIsAddModalOpen(true);
         }}
         notifications={notifications}
@@ -600,6 +649,7 @@ export default function App({ preselectedUser }) {
                 onAddFromTmdb={(tmdbId) => {
                   setAgregarTmdbId(tmdbId);
                   setAgregarEstado("quiero");
+                  setAgregarTexto("");
                   setIsAddModalOpen(true);
                 }}
               />
@@ -651,9 +701,10 @@ export default function App({ preselectedUser }) {
                 toggleWatchlist={toggleWatchlist}
                 onOpen={abrir}
                 emptyMessage={
-                  filter === "watchlist" && !busqueda && !genero
+                  sinResultadosBusqueda ||
+                  (filter === "watchlist" && !busqueda && !genero
                     ? "Tu lista está vacía. Tocá el marcador de una película para guardarla acá."
-                    : undefined
+                    : undefined)
                 }
               />
             </section>
@@ -689,6 +740,7 @@ export default function App({ preselectedUser }) {
           cerrarFicha();
           setAgregarTmdbId(tmdbId);
           setAgregarEstado("vista");
+          setAgregarTexto("");
           setIsAddModalOpen(true);
         }}
         sagaNombre={fichaMovie?.saga_id ? sagas.find((x) => x.id === fichaMovie.saga_id)?.nombre : null}
@@ -699,6 +751,7 @@ export default function App({ preselectedUser }) {
         onClose={() => setIsAddModalOpen(false)}
         inicialTmdbId={agregarTmdbId}
         inicialEstado={agregarEstado}
+        inicialTexto={agregarTexto}
         movies={movies}
         userNames={userNames}
         currentUser={currentUser}

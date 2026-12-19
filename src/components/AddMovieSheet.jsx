@@ -10,9 +10,10 @@ import {
   EyeSlashIcon,
   BookmarkIcon,
   PencilSquareIcon,
+  UserIcon,
 } from "@heroicons/react/24/outline";
 import StarRating from "./StarRating";
-import { buscarPeliculas, armarPelicula, partesDeSaga, buscarCargada } from "../lib/tmdb";
+import { buscarPeliculas, armarPelicula, partesDeSaga, buscarCargada, peliculasDePersona } from "../lib/tmdb";
 import { formatearDuracion } from "../lib/generos";
 
 const GENEROS = ["Acción", "Animación", "Aventura", "Bélica", "Ciencia ficción", "Comedia", "Crimen", "Documental", "Drama", "Familia", "Fantasía", "Historia", "Misterio", "Música", "Romance", "Suspenso", "Terror", "Western"];
@@ -66,10 +67,13 @@ export default function AddMovieSheet({
   onOpenExisting,
   inicialTmdbId = null, // si viene, arranca directamente en esa película
   inicialEstado = "vista",
+  inicialTexto = "", // para abrir con una búsqueda ya escrita
 }) {
   const [paso, setPaso] = useState("buscar"); // buscar | confirmar | manual
   const [texto, setTexto] = useState("");
   const [resultados, setResultados] = useState([]);
+  const [personas, setPersonas] = useState([]);
+  const [persona, setPersona] = useState(null); // { id, nombre, peliculas, cargando, error }
   const [buscando, setBuscando] = useState(false);
   const [error, setError] = useState("");
   const [detalle, setDetalle] = useState(null);
@@ -87,15 +91,17 @@ export default function AddMovieSheet({
   useEffect(() => {
     if (!open) return;
     setPaso("buscar");
-    setTexto("");
+    setTexto(inicialTexto);
     setResultados([]);
+    setPersonas([]);
+    setPersona(null);
     setError("");
     setDetalle(null);
     setGuardando("");
     setManual(VACIO_MANUAL);
     if (inicialTmdbId) elegir({ id: inicialTmdbId });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al abrir
-  }, [open, inicialTmdbId]);
+  }, [open, inicialTmdbId, inicialTexto]);
 
   // Cursor directo en la búsqueda (Headless UI no lo hace en pantallas táctiles)
   useEffect(() => {
@@ -108,8 +114,10 @@ export default function AddMovieSheet({
   useEffect(() => {
     if (paso !== "buscar") return;
     const q = texto.trim();
+    setPersona(null);
     if (q.length < 2) {
       setResultados([]);
+      setPersonas([]);
       setBuscando(false);
       return;
     }
@@ -119,7 +127,8 @@ export default function AddMovieSheet({
       try {
         const r = await buscarPeliculas(q);
         if (n === consulta.current) {
-          setResultados(r);
+          setResultados(r.peliculas);
+          setPersonas(r.personas);
           setError("");
         }
       } catch {
@@ -130,6 +139,16 @@ export default function AddMovieSheet({
     }, 350);
     return () => clearTimeout(t);
   }, [texto, paso]);
+
+  async function verPersona(p) {
+    setPersona({ ...p, peliculas: [], cargando: true });
+    try {
+      const pelis = await peliculasDePersona(p.id);
+      setPersona((act) => (act?.id === p.id ? { ...act, peliculas: pelis, cargando: false } : act));
+    } catch {
+      setPersona((act) => (act?.id === p.id ? { ...act, cargando: false, error: true } : act));
+    }
+  }
 
   const cargadaDe = (r) => buscarCargada(movies, { titulo: r.titulo, tituloOriginal: r.tituloOriginal, anio: r.anio });
 
@@ -214,6 +233,36 @@ export default function AddMovieSheet({
     });
   }
 
+  // Una película en la lista de resultados
+  const fila = (r) => {
+    const ya = cargadaDe(r);
+    return (
+      <li key={r.id}>
+        <button
+          onClick={() => elegir(r)}
+          className="w-full min-h-[72px] flex items-start gap-3 px-4 py-2.5 text-left hover:bg-gray-50"
+        >
+          <span className="w-12 shrink-0 aspect-[2/3] rounded overflow-hidden bg-gray-200">
+            {r.poster && <img src={r.poster} alt="" loading="lazy" className="w-full h-full object-cover" />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold leading-snug">{r.titulo}</span>
+            <span className="block text-xs text-gray-500 truncate">
+              {[r.tituloOriginal !== r.titulo ? r.tituloOriginal : null, r.anio, r.rol].filter(Boolean).join(" · ")}
+            </span>
+            {r.resumen && <span className="block text-xs text-gray-600 mt-0.5 line-clamp-2">{r.resumen}</span>}
+            {ya && (
+              <span className="inline-block mt-1 text-[11px] font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">
+                Ya está cargada{ya.agregado_por ? ` (la subió ${userNames[ya.agregado_por] || "alguien"})` : ""}
+              </span>
+            )}
+          </span>
+          <ChevronRightIcon className="w-5 h-5 text-gray-400 shrink-0 self-center" />
+        </button>
+      </li>
+    );
+  };
+
   const campo = "w-full min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-base sm:text-sm focus:border-blue-500 focus:outline-none";
 
   return (
@@ -268,52 +317,68 @@ export default function AddMovieSheet({
                     autoComplete="off"
                     value={texto}
                     onChange={(e) => setTexto(e.target.value)}
-                    placeholder="Título de la película…"
+                    placeholder="Título, parte del título, director o actor…"
                     className={`${campo} pl-10`}
                     aria-label="Buscar película en TMDB"
                   />
                 </div>
                 <p className="text-xs text-gray-500 mt-2">
-                  {buscando ? "Buscando…" : "Buscamos en castellano y en inglés. Tocá la que querés agregar."}
+                  {buscando
+                    ? "Buscando…"
+                    : "No hace falta el nombre exacto: sirve una parte, con errores o con el año (ej.: «señor anillos 2003»)."}
                 </p>
               </div>
 
               {error && <p className="mx-4 mb-3 text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
 
-              {resultados.length > 0 && (
-                <ul className="divide-y border-y">
-                  {resultados.map((r) => {
-                    const ya = cargadaDe(r);
-                    return (
-                      <li key={r.id}>
-                        <button
-                          onClick={() => elegir(r)}
-                          className="w-full min-h-[72px] flex items-center gap-3 px-4 py-2 text-left hover:bg-gray-50"
-                        >
-                          <span className="w-11 shrink-0 aspect-[2/3] rounded overflow-hidden bg-gray-200">
-                            {r.poster && <img src={r.poster} alt="" loading="lazy" className="w-full h-full object-cover" />}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-semibold leading-snug">{r.titulo}</span>
-                            <span className="block text-xs text-gray-500 truncate">
-                              {[r.tituloOriginal !== r.titulo ? r.tituloOriginal : null, r.anio].filter(Boolean).join(" · ")}
-                            </span>
-                            {ya && (
-                              <span className="inline-block mt-1 text-[11px] font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">
-                                Ya está cargada{ya.agregado_por ? ` (la subió ${userNames[ya.agregado_por] || "alguien"})` : ""}
-                              </span>
-                            )}
-                          </span>
-                          <ChevronRightIcon className="w-5 h-5 text-gray-400 shrink-0" />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
+              {/* ¿Escribiste un director o un actor? */}
+              {!persona && personas.length > 0 && (
+                <div className="px-4 pb-3 space-y-2">
+                  {personas.map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => verPersona(p)}
+                      className="w-full min-h-[56px] flex items-center gap-3 rounded-xl border border-gray-200 px-3 py-2 text-left hover:bg-gray-50"
+                    >
+                      <span className="w-10 h-10 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center shrink-0">
+                        <UserIcon className="w-5 h-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold">Ver películas de {p.nombre}</span>
+                        <span className="block text-xs text-gray-500 truncate">
+                          {[p.rol, p.conocidaPor.join(", ")].filter(Boolean).join(" · ")}
+                        </span>
+                      </span>
+                      <ChevronRightIcon className="w-5 h-5 text-gray-400 shrink-0" />
+                    </button>
+                  ))}
+                </div>
               )}
 
-              {texto.trim().length >= 2 && !buscando && resultados.length === 0 && !error && (
-                <p className="px-4 text-sm text-gray-500">No encontramos nada con ese título.</p>
+              {persona ? (
+                <>
+                  <div className="px-4 pb-2 flex items-center justify-between gap-2">
+                    <h3 className="font-semibold text-sm">Películas de {persona.nombre}</h3>
+                    <button
+                      onClick={() => setPersona(null)}
+                      className="min-h-[40px] px-2 text-sm font-medium text-blue-700 shrink-0"
+                    >
+                      Volver a los resultados
+                    </button>
+                  </div>
+                  {persona.cargando && <p className="px-4 text-sm text-gray-500">Buscando sus películas…</p>}
+                  {persona.error && <p className="px-4 text-sm text-red-700">No pudimos traer sus películas.</p>}
+                  {persona.peliculas.length > 0 && <ul className="divide-y border-y">{persona.peliculas.map(fila)}</ul>}
+                </>
+              ) : (
+                <>
+                  {resultados.length > 0 && <ul className="divide-y border-y">{resultados.map(fila)}</ul>}
+                  {texto.trim().length >= 2 && !buscando && resultados.length === 0 && personas.length === 0 && !error && (
+                    <p className="px-4 text-sm text-gray-500">
+                      No encontramos nada. Probá con otra palabra del título, el nombre del director o de un actor.
+                    </p>
+                  )}
+                </>
               )}
 
               <div className="p-4">

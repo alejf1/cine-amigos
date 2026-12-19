@@ -2,6 +2,7 @@
 import { nombreEnLetrasLatinas } from "../hooks/useMovieSearch";
 import { normalizarNombre } from "./stats";
 import { traducirGenero } from "./generos";
+import { palabrasClave, puntajeTexto, variantes } from "./busqueda";
 
 const API = "https://api.themoviedb.org/3";
 export const POSTER = (path, tam = "w500") => (path ? `https://image.tmdb.org/t/p/${tam}${path}` : "");
@@ -19,25 +20,87 @@ async function tmdb(path, params = {}) {
 
 const anioDe = (fecha) => (fecha ? Number(fecha.slice(0, 4)) || null : null);
 
-/** Búsqueda: resultados en castellano y en inglés, sin repetidos. */
+const resultado = (r) => ({
+  id: r.id,
+  titulo: r.title,
+  tituloOriginal: r.original_title,
+  anio: anioDe(r.release_date),
+  poster: POSTER(r.poster_path, "w154"),
+  resumen: r.overview || "",
+});
+
+const similitud = (q, r) => Math.max(puntajeTexto(q, r.title || ""), puntajeTexto(q, r.original_title || ""));
+
+/**
+ * Búsqueda flexible en TMDB.
+ * - Busca en castellano y en inglés.
+ * - Si encuentra poco o nada parecido, prueba variantes recortadas (errores de tipeo al final de las palabras).
+ * - Busca también personas: si escribís un director o un actor, lo ofrece para ver sus películas.
+ * - Ordena por parecido con lo escrito y popularidad; si escribiste un año, suben las de ese año.
+ * Devuelve { peliculas, personas }.
+ */
 export async function buscarPeliculas(texto) {
-  const q = texto.trim();
-  if (q.length < 2) return [];
-  const [es, en] = await Promise.all([
-    tmdb("/search/movie", { query: q, language: "es-ES", include_adult: "false" }).catch(() => ({ results: [] })),
-    tmdb("/search/movie", { query: q, language: "en-US", include_adult: "false" }).catch(() => ({ results: [] })),
+  const original = texto.trim();
+  if (original.length < 2) return { peliculas: [], personas: [] };
+  const anio = palabrasClave(original).find((c) => /^(18|19|20)\d\d$/.test(c));
+  const q = (anio ? original.replace(anio, " ") : original).replace(/\s+/g, " ").trim() || original;
+
+  const pedir = (query, language) =>
+    tmdb("/search/movie", { query, language, include_adult: "false" })
+      .then((d) => d.results || [])
+      .catch(() => []);
+  const [es, en, gente] = await Promise.all([
+    pedir(q, "es-ES"),
+    pedir(q, "en-US"),
+    tmdb("/search/person", { query: q, language: "es-ES" })
+      .then((d) => d.results || [])
+      .catch(() => []),
   ]);
-  const vistos = new Set();
-  return [...(es.results || []), ...(en.results || [])]
-    .filter((r) => !vistos.has(r.id) && vistos.add(r.id))
-    .slice(0, 12)
-    .map((r) => ({
-      id: r.id,
-      titulo: r.title,
-      tituloOriginal: r.original_title,
-      anio: anioDe(r.release_date),
-      poster: POSTER(r.poster_path, "w154"),
+
+  const porId = new Map();
+  for (const r of [...es, ...en]) if (!porId.has(r.id)) porId.set(r.id, r);
+  let mejor = Math.max(0, ...[...porId.values()].map((r) => similitud(q, r)));
+
+  // Poco o nada parecido: probar variantes y quedarse sólo con lo que se parece a lo escrito
+  if (mejor < 1 && (porId.size < 3 || mejor < 0.7)) {
+    const extra = (await Promise.all(variantes(q).map((v) => pedir(v, "es-ES")))).flat();
+    for (const r of extra) if (!porId.has(r.id) && similitud(q, r) > 0) porId.set(r.id, r);
+    mejor = Math.max(mejor, ...extra.map((r) => similitud(q, r)));
+  }
+
+  const puntaje = (r) =>
+    similitud(q, r) * 2 +
+    Math.log10((r.popularity || 0) + 1) * 0.4 +
+    ((r.vote_count || 0) > 50 ? 0.2 : 0) +
+    (anio && anioDe(r.release_date) === Number(anio) ? 1.5 : 0);
+  const peliculas = [...porId.values()]
+    .sort((a, b) => puntaje(b) - puntaje(a))
+    .slice(0, 15)
+    .map(resultado);
+
+  const personas = gente
+    .filter((p) => (p.popularity || 0) >= 1 && puntajeTexto(q, p.name) >= 0.8)
+    .slice(0, 2)
+    .map((p) => ({
+      id: p.id,
+      nombre: p.name,
+      rol: p.known_for_department === "Directing" ? "Director/a" : p.known_for_department === "Acting" ? "Actúa" : "Cine",
+      conocidaPor: (p.known_for || []).map((k) => k.title || k.name).filter(Boolean).slice(0, 3),
     }));
+
+  return { peliculas, personas };
+}
+
+/** Películas de una persona (las que dirigió y en las que actuó), de la más conocida a la menos. */
+export async function peliculasDePersona(personaId) {
+  const cred = await tmdb(`/person/${personaId}/movie_credits`, { language: "es-ES" });
+  const porId = new Map();
+  for (const c of cred.crew || []) if (c.job === "Director") porId.set(c.id, { ...c, rol: "Dirigió" });
+  for (const c of cred.cast || []) if (!porId.has(c.id) && !(c.character || "").match(/^(self|himself|herself|s[ií] mism[oa])/i)) porId.set(c.id, { ...c, rol: "Actuó" });
+  return [...porId.values()]
+    .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+    .slice(0, 40)
+    .map((c) => ({ ...resultado(c), rol: c.rol }));
 }
 
 /**
