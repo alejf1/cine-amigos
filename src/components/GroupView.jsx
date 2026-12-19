@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { StarIcon } from "@heroicons/react/24/solid";
 import Leaderboard from "./Leaderboard";
+import MapaGrupo from "./MapaGrupo";
 import MiniPoster from "./MiniPoster";
 import { afinidadesDe, duoMasAfin, masPolemicas, exigencia, MIN_EN_COMUN } from "../lib/stats";
 
@@ -29,6 +30,7 @@ export default function GroupView({ users, movies, currentUser, onOpen, onOpenPr
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
+        <MapaGrupo users={users} movies={movies} currentUser={currentUser} onOpenProfile={onOpenProfile} />
         <Leaderboard users={users} movies={movies} onOpenProfile={onOpenProfile} />
 
         <Tarjeta
