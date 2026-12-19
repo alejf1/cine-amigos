@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import { StarIcon } from "@heroicons/react/24/solid";
 import MiniPoster from "./MiniPoster";
+import HistoriasAnio from "./HistoriasAnio";
+import { armarHistorias } from "../lib/historias";
+import { PlayIcon } from "@heroicons/react/24/solid";
 import { aniosConActividad, resumenAnual, promedio, horasDeCine, horasDelGrupo } from "../lib/stats";
 
 function Dato({ valor, etiqueta, clase = "from-blue-600 to-indigo-600" }) {
@@ -38,6 +41,15 @@ export default function YearInReview({ movies, users, currentUser, onOpen }) {
   const misHoras = useMemo(() => horasDeCine(currentUser.id, movies, anio), [currentUser.id, movies, anio]);
   const horasGrupo = useMemo(() => horasDelGrupo(users, movies, anio), [users, movies, anio]);
   const g = r.grupo;
+  const [historias, setHistorias] = useState(false);
+  const promedioGrupo = useMemo(() => {
+    const votos = movies.flatMap((m) => m.ratings || []).filter((x) => new Date(x.created_at).getFullYear() === anio);
+    return votos.length ? votos.reduce((s, x) => s + x.rating, 0) / votos.length : null;
+  }, [movies, anio]);
+  const lista = useMemo(
+    () => armarHistorias({ anio, r, usuario: currentUser, misHoras, horasGrupo, promedioGrupo }),
+    [anio, r, currentUser, misHoras, horasGrupo, promedioGrupo],
+  );
 
   return (
     <div className="space-y-5">
@@ -64,6 +76,22 @@ export default function YearInReview({ movies, users, currentUser, onOpen }) {
           </div>
         )}
       </div>
+
+      {(p.votos > 0 || g.votos > 0) && (
+        <button
+          onClick={() => setHistorias(true)}
+          className="w-full min-h-[64px] rounded-2xl bg-gradient-to-r from-red-700 via-fuchsia-800 to-indigo-800 text-white px-4 py-3 flex items-center gap-3 text-left shadow-lg hover:brightness-110"
+        >
+          <span className="w-11 h-11 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+            <PlayIcon className="w-6 h-6" />
+          </span>
+          <span>
+            <span className="block font-bold text-lg leading-tight">Ver tu {anio} en historias</span>
+            <span className="block text-sm text-white">{lista.length} pantallas para pasar y compartir</span>
+          </span>
+        </button>
+      )}
+      <HistoriasAnio open={historias} onClose={() => setHistorias(false)} historias={lista} anio={anio} />
 
       {/* Lo personal */}
       {p.votos === 0 && p.subidas === 0 ? (

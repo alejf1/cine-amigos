@@ -80,3 +80,17 @@
 .dark .shadow-xl {
   --tw-shadow: 0 0 0 1px rgba(240, 246, 252, 0.08), 0 6px 16px rgba(0, 0, 0, 0.45);
 }
+
+/* Historias de "Mi año" */
+@keyframes progreso-historia {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes historia-entra {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.historia-entra { animation: historia-entra 0.45s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .historia-entra { animation: none; }
+}
