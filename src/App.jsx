@@ -23,6 +23,7 @@ import { cumplePlataforma } from "./lib/plataformas";
 import { resumenSagas, ordenarSagas, buscarSagas } from "./lib/sagas";
 import useDisponibilidad from "./hooks/useDisponibilidad";
 import MisPlataformas from "./components/MisPlataformas";
+import NotificationsPanel from "./components/NotificationsPanel";
 import SagasView from "./components/SagasView";
 import SagaSheet from "./components/SagaSheet";
 
@@ -86,6 +87,12 @@ export default function App({ preselectedUser }) {
   const [movies, setMovies] = useState([]);
   const [sagas, setSagas] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [sinLeer, setSinLeer] = useState(0);
+  const [notifAbierto, setNotifAbierto] = useState(false);
+  const notifAbiertoRef = useRef(false);
+  notifAbiertoRef.current = notifAbierto;
+  const [nuevas, setNuevas] = useState(new Set());
+  const [focoFicha, setFocoFicha] = useState(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   // Abrir "Agregar" ya con una película elegida (y cómo marcarla de entrada)
   const [agregarTmdbId, setAgregarTmdbId] = useState(null);
@@ -148,7 +155,14 @@ export default function App({ preselectedUser }) {
             filter: `usuario_id=eq.${currentUser.id}`,
           },
           (payload) => {
-            setNotifications((prev) => [payload.new, ...prev]);
+            setNotifications((prev) => (prev.some((n) => n.id === payload.new.id) ? prev : [payload.new, ...prev]));
+            if (notifAbiertoRef.current) {
+              // Con el panel abierto, llega ya leída pero resaltada como nueva
+              setNuevas((prev) => new Set(prev).add(payload.new.id));
+              supabase.from("notificaciones").update({ leida: true }).eq("id", payload.new.id).then(() => {});
+            } else {
+              setSinLeer((c) => c + 1);
+            }
           },
         )
         .subscribe();
@@ -167,7 +181,7 @@ export default function App({ preselectedUser }) {
       // Sólo lo necesario: nunca el PIN de los demás
       const { data: usuarios, error: userError } = await supabase
         .from("usuarios")
-        .select("id, nombre, avatar, plataformas")
+        .select("id, nombre, avatar, plataformas, avisos_off")
         .order("nombre");
       if (userError) throw userError;
 
@@ -187,9 +201,15 @@ export default function App({ preselectedUser }) {
           .select("*")
           .eq("usuario_id", currentUser.id)
           .order("created_at", { ascending: false })
-          .limit(20);
+          .limit(60);
         if (notifError) throw notifError;
         notifs = notifData || [];
+        const { count } = await supabase
+          .from("notificaciones")
+          .select("id", { count: "exact", head: true })
+          .eq("usuario_id", currentUser.id)
+          .eq("leida", false);
+        setSinLeer(count ?? notifs.filter((n) => !n.leida).length);
       }
 
       setUsers(usuarios || []);
@@ -628,20 +648,48 @@ export default function App({ preselectedUser }) {
     }
   }
 
-  async function markAsRead(notificationId) {
-    if (!currentUser?.id) return;
-    try {
-      await supabase
-        .from("notificaciones")
-        .update({ leida: true })
-        .eq("id", notificationId)
-        .eq("usuario_id", currentUser.id);
-
-      setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, leida: true } : n)));
-    } catch (err) {
-      console.error("Error al marcar notificación como leída:", err);
-    }
+  // Al abrir el panel: lo que no estaba leído se marca como leído y queda resaltado mientras esté abierto
+  async function abrirNotificaciones() {
+    const pendientes = notifications.filter((n) => !n.leida).map((n) => n.id);
+    setNuevas(new Set(pendientes));
+    setNotifAbierto(true);
+    if (!sinLeer && !pendientes.length) return;
+    setSinLeer(0);
+    setNotifications((prev) => prev.map((n) => (n.leida ? n : { ...n, leida: true })));
+    const { error } = await supabase
+      .from("notificaciones")
+      .update({ leida: true })
+      .eq("usuario_id", currentUser.id)
+      .eq("leida", false);
+    if (error) console.error("Error al marcar las notificaciones como leídas:", error);
   }
+
+  async function guardarAvisos(apagados) {
+    const { error } = await supabase.from("usuarios").update({ avisos_off: apagados }).eq("id", currentUser.id);
+    if (error) {
+      console.error("No se pudieron guardar tus avisos:", error);
+      alert("No se pudieron guardar tus preferencias. Probá de nuevo.");
+      return false;
+    }
+    setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? { ...u, avisos_off: apagados } : u)));
+    return true;
+  }
+
+  function irDesdeAviso(destino) {
+    if (destino.tipo === "noche") {
+      irA("quevemos");
+      setTimeout(() => document.getElementById("noche-de-cine")?.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
+      return;
+    }
+    if (!destino.peliculaId) return;
+    if (!movies.some((m) => m.id === destino.peliculaId)) {
+      alert("Esa película ya no está en la app.");
+      return;
+    }
+    setFocoFicha(destino.foco || null);
+    abrirFicha(destino.peliculaId);
+  }
+
 
   const handleQuickRate = async (movieId, rating) => {
     if (!currentUser?.id) return;
@@ -675,8 +723,8 @@ export default function App({ preselectedUser }) {
           setAgregarTexto("");
           setIsAddModalOpen(true);
         }}
-        notifications={notifications}
-        markAsRead={markAsRead}
+        sinLeer={sinLeer}
+        onOpenNotifs={abrirNotificaciones}
         seccion={seccion}
         irA={irA}
         onOpenProfile={abrirPerfil}
@@ -788,6 +836,22 @@ export default function App({ preselectedUser }) {
 
       <BottomNav seccion={seccion} irA={irA} />
 
+      <NotificationsPanel
+        open={notifAbierto}
+        onClose={() => {
+          setNotifAbierto(false);
+          setNuevas(new Set());
+        }}
+        notifications={notifications}
+        nuevas={nuevas}
+        movies={movies}
+        users={users}
+        userNames={userNames}
+        apagados={users.find((u) => u.id === currentUser?.id)?.avisos_off || []}
+        onGuardarPreferencias={guardarAvisos}
+        onIr={irDesdeAviso}
+      />
+
       <MisPlataformas
         open={configPlataformas}
         onClose={() => setConfigPlataformas(false)}
@@ -838,6 +902,8 @@ export default function App({ preselectedUser }) {
         onOpenMovie={(m) => abrirFicha(m.id, { reemplazar: true })}
         onOpenProfile={abrirPerfil}
         onTmdbId={guardarTmdbId}
+        foco={focoFicha}
+        onFocoUsado={() => setFocoFicha(null)}
         onDisponibilidad={disponibilidad.registrar}
         onOpenSaga={(sagaId) => {
           cerrarFicha();

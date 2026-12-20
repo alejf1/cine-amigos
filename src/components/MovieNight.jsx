@@ -135,7 +135,7 @@ export default function MovieNight({ movies, users, currentUser, userNames, cand
   if (armando) {
     const opciones = candidatas.slice(0, 12);
     return (
-      <section className="bg-white rounded-2xl shadow-md p-4 space-y-3" aria-labelledby="armar-noche">
+      <section id="noche-de-cine" className="scroll-mt-20 bg-white rounded-2xl shadow-md p-4 space-y-3" aria-labelledby="armar-noche">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 id="armar-noche" className="text-lg font-bold">Armar una votación</h2>
@@ -204,7 +204,7 @@ export default function MovieNight({ movies, users, currentUser, userNames, cand
   // ---------- Sin votación vigente ----------
   if (!noche) {
     return (
-      <section className="bg-white rounded-2xl shadow-sm p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+      <section id="noche-de-cine" className="scroll-mt-20 bg-white rounded-2xl shadow-sm p-4 flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="flex-1">
           <h2 className="font-bold">Noche de cine</h2>
           <p className="text-sm text-gray-500">¿No se ponen de acuerdo? Proponé 2 a 4 películas y que cada uno vote.</p>
@@ -228,7 +228,7 @@ export default function MovieNight({ movies, users, currentUser, userNames, cand
   const pelGanadora = cerrada && gana ? porId[gana.pelicula_id] : null;
 
   return (
-    <section className="bg-white rounded-2xl shadow-md p-4 space-y-3" aria-labelledby="noche-titulo">
+    <section id="noche-de-cine" className="scroll-mt-20 bg-white rounded-2xl shadow-md p-4 space-y-3" aria-labelledby="noche-titulo">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 id="noche-titulo" className="text-lg font-bold">Noche de cine {cerrada ? "· cerrada" : "· votación abierta"}</h2>

@@ -44,7 +44,12 @@ export default function useDisponibilidad(movies, activo, onTmdbId) {
   }, []);
 
   /** Guarda lo que se averiguó al abrir una ficha (así sirve para los filtros). */
+  const mapaRef = useRef(mapa);
+  mapaRef.current = mapa;
   const registrar = useCallback(async (peliculaId, datos) => {
+    // Si ya se revisó hace poco, no pisar (los datos de la ficha pueden venir de una copia guardada más vieja)
+    const previa = mapaRef.current[peliculaId];
+    if (previa && Date.now() - new Date(previa.actualizado).getTime() < 12 * 60 * 60 * 1000) return;
     const f = fila(peliculaId, datos);
     setMapa((m) => ({ ...m, [peliculaId]: f }));
     const { error } = await supabase.from("plataformas_peliculas").upsert(f);
