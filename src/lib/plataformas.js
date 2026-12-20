@@ -35,6 +35,10 @@ export const PLATAFORMAS = [
   { id: "googleplay", nombre: "Google Play", patron: /^google play\b/, busca: (t) => `https://play.google.com/store/search?q=${q(t)}&c=movies` },
 ];
 
+/** Las que se pueden elegir como "mis plataformas" (las de suscripción). */
+export const DE_SUSCRIPCION = ["netflix", "prime", "disney", "hbo", "paramount", "apple", "mubi", "crunchyroll", "vix", "flow", "dgo", "telecentro", "movistar", "claro", "qubit"];
+export const nombrePlataforma = (id) => PLATAFORMAS.find((p) => p.id === id)?.nombre || id;
+
 /** Plataforma de la lista para un nombre de TMDB, o null si no se usa en Argentina. */
 export function plataformaDe(nombreTmdb) {
   const n = normalizar(nombreTmdb);
@@ -155,4 +159,16 @@ export function dondeVer(movie, onTmdbId) {
     cache.set(clave, promesa);
   }
   return cache.get(clave);
+}
+
+/**
+ * ¿Cumple el filtro de plataforma?
+ * criterio: "" (cualquiera), "mias" (las que tengo, o gratis), "gratis", o el id de una plataforma.
+ */
+export function cumplePlataforma(fila, criterio, mias = []) {
+  if (!criterio) return true;
+  if (!fila || !fila.identificada) return false;
+  if (criterio === "gratis") return fila.gratis.length > 0;
+  if (criterio === "mias") return fila.gratis.length > 0 || fila.incluida.some((p) => mias.includes(p));
+  return fila.incluida.includes(criterio) || fila.gratis.includes(criterio);
 }

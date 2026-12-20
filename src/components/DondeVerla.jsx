@@ -31,14 +31,18 @@ function Grupo({ titulo, items }) {
 }
 
 /** "Dónde verla en Argentina": suscripción, gratis y alquiler/compra. */
-export default function DondeVerla({ movie, onTmdbId }) {
+export default function DondeVerla({ movie, onTmdbId, onDatos }) {
   const [estado, setEstado] = useState({ cargando: true });
 
   useEffect(() => {
     let vigente = true;
     setEstado({ cargando: true });
     dondeVer(movie, onTmdbId)
-      .then((d) => vigente && setEstado({ datos: d }))
+      .then((d) => {
+        if (!vigente) return;
+        setEstado({ datos: d });
+        onDatos?.(d); // queda guardado para los filtros de plataforma
+      })
       .catch(() => vigente && setEstado({ error: true }));
     return () => {
       vigente = false;

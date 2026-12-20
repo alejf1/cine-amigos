@@ -19,6 +19,12 @@ import { useHashRoute } from "./hooks/useHashRoute";
 import { generosDe, generosDisponibles, generoTexto } from "./lib/generos";
 import { puntajePelicula } from "./lib/busqueda";
 import { claveSaga } from "./lib/stats";
+import { cumplePlataforma } from "./lib/plataformas";
+import { resumenSagas, ordenarSagas, buscarSagas } from "./lib/sagas";
+import useDisponibilidad from "./hooks/useDisponibilidad";
+import MisPlataformas from "./components/MisPlataformas";
+import SagasView from "./components/SagasView";
+import SagaSheet from "./components/SagaSheet";
 
 const MIN_VOTOS_RANKING = 2;
 
@@ -161,7 +167,7 @@ export default function App({ preselectedUser }) {
       // Sólo lo necesario: nunca el PIN de los demás
       const { data: usuarios, error: userError } = await supabase
         .from("usuarios")
-        .select("id, nombre, avatar")
+        .select("id, nombre, avatar, plataformas")
         .order("nombre");
       if (userError) throw userError;
 
@@ -202,6 +208,37 @@ export default function App({ preselectedUser }) {
   }
 
   // Diccionario id → nombre
+  // Plataformas: filtro, las mías y la disponibilidad compartida
+  const [plataforma, setPlataforma] = useState("");
+  const [configPlataformas, setConfigPlataformas] = useState(false);
+  const [usarDisponibilidad, setUsarDisponibilidad] = useState(false);
+  const misPlataformas = users.find((u) => u.id === currentUser?.id)?.plataformas || [];
+  const disponibilidad = useDisponibilidad(movies, usarDisponibilidad, (movieId, id) => guardarTmdbId(movieId, id));
+  function elegirPlataforma(valor) {
+    setPlataforma(valor);
+    if (valor) setUsarDisponibilidad(true);
+    setOrderVersion((v) => v + 1);
+  }
+  async function guardarMisPlataformas(lista) {
+    const { error } = await supabase.from("usuarios").update({ plataformas: lista }).eq("id", currentUser.id);
+    if (error) {
+      console.error("No se pudieron guardar tus plataformas:", error);
+      alert("No se pudieron guardar tus plataformas. Probá de nuevo.");
+      return false;
+    }
+    setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? { ...u, plataformas: lista } : u)));
+    if (lista.length) elegirPlataforma("mias");
+    else if (plataforma === "mias") elegirPlataforma("");
+    return true;
+  }
+
+  // Sagas
+  const [sagaAbierta, setSagaAbierta] = useState(null);
+  const listaSagas = useMemo(
+    () => ordenarSagas(resumenSagas(sagas, movies, currentUser?.id, users)),
+    [sagas, movies, currentUser, users],
+  );
+
   const sagasRef = useRef(sagas);
   sagasRef.current = sagas;
   const userNames = useMemo(() => Object.fromEntries(users.map((u) => [u.id, u.nombre])), [users]);
@@ -232,7 +269,9 @@ export default function App({ preselectedUser }) {
 
     const matchesGenero = !genero || generosDe(movie).includes(genero);
 
-    return matchesEstado && matchesSearch && matchesGenero;
+    const matchesPlataforma = cumplePlataforma(disponibilidad.mapa[movie.id], plataforma, misPlataformas);
+
+    return matchesEstado && matchesSearch && matchesGenero && matchesPlataforma;
   };
 
   // El orden se fija al elegir filtro, género, orden o buscar, y no cambia al
@@ -241,7 +280,7 @@ export default function App({ preselectedUser }) {
   const ordenEfectivo = filter === "ranking" ? "ranking" : puntajes && orden === "sugerido" ? "relevancia" : orden;
   const compararRelevancia = (a, b) =>
     (puntajes?.get(b.id) || 0) - (puntajes?.get(a.id) || 0) || compararPorVistas(a, b);
-  const orderKey = `${filter}|${searchTerm}|${genero}|${ordenEfectivo}|${orderVersion}`;
+  const orderKey = `${filter}|${searchTerm}|${genero}|${plataforma}|${ordenEfectivo}|${orderVersion}`;
   const filteredMovies = useStableOrder(
     movies,
     matchesFilter,
@@ -291,6 +330,8 @@ export default function App({ preselectedUser }) {
         </div>
       );
   }
+
+  const sagasVisibles = buscarSagas(listaSagas, busqueda);
 
   function selectFilter(nuevo) {
     setFilter(nuevo);
@@ -663,6 +704,8 @@ export default function App({ preselectedUser }) {
                 currentUser={currentUser}
                 userNames={userNames}
                 onOpen={abrir}
+                disponibilidad={disponibilidad}
+                onUsarDisponibilidad={() => setUsarDisponibilidad(true)}
                 onAddFromTmdb={(tmdbId) => {
                   setAgregarTmdbId(tmdbId);
                   setAgregarEstado("quiero");
@@ -701,11 +744,20 @@ export default function App({ preselectedUser }) {
                 generos={generos}
                 orden={orden}
                 setOrden={setOrden}
-                cantidad={filteredMovies.length}
+                cantidad={filter === "sagas" ? sagasVisibles.length : filteredMovies.length}
                 cantidadQuieroVer={cantidadQuieroVer}
+                cantidadSagas={listaSagas.length}
+                plataforma={plataforma}
+                setPlataforma={elegirPlataforma}
+                misPlataformas={misPlataformas}
+                onConfigPlataformas={() => setConfigPlataformas(true)}
+                progresoPlataformas={disponibilidad.progreso}
               />
             </section>
 
+            {filter === "sagas" ? (
+              <SagasView lista={sagasVisibles} onOpen={setSagaAbierta} users={users} currentUser={currentUser} />
+            ) : (
             <section>
               <MovieGrid
                 movies={filteredMovies}
@@ -721,15 +773,47 @@ export default function App({ preselectedUser }) {
                   sinResultadosBusqueda ||
                   (filter === "watchlist" && !busqueda && !genero
                     ? "Tu lista está vacía. Tocá el marcador de una película para guardarla acá."
-                    : undefined)
+                    : plataforma && disponibilidad.progreso
+                      ? "Todavía estamos revisando las plataformas…"
+                      : plataforma
+                        ? "No hay películas con estos filtros en esa plataforma."
+                        : undefined)
                 }
               />
             </section>
+            )}
           </>
         )}
       </main>
 
       <BottomNav seccion={seccion} irA={irA} />
+
+      <MisPlataformas
+        open={configPlataformas}
+        onClose={() => setConfigPlataformas(false)}
+        actuales={misPlataformas}
+        onGuardar={guardarMisPlataformas}
+      />
+
+      <SagaSheet
+        open={!!sagaAbierta}
+        onClose={() => setSagaAbierta(null)}
+        resumen={listaSagas.find((x) => x.saga.id === sagaAbierta) || null}
+        users={users}
+        currentUser={currentUser}
+        movies={movies}
+        onOpenMovie={(m) => {
+          setSagaAbierta(null);
+          abrir(m);
+        }}
+        onAddFromTmdb={(tmdbId) => {
+          setSagaAbierta(null);
+          setAgregarTmdbId(tmdbId);
+          setAgregarEstado("vista");
+          setAgregarTexto("");
+          setIsAddModalOpen(true);
+        }}
+      />
 
       <MovieDetail
         key={fichaMovie?.id || "sin-ficha"}
@@ -754,6 +838,11 @@ export default function App({ preselectedUser }) {
         onOpenMovie={(m) => abrirFicha(m.id, { reemplazar: true })}
         onOpenProfile={abrirPerfil}
         onTmdbId={guardarTmdbId}
+        onDisponibilidad={disponibilidad.registrar}
+        onOpenSaga={(sagaId) => {
+          cerrarFicha();
+          setSagaAbierta(sagaId);
+        }}
         onAddFromTmdb={(tmdbId) => {
           cerrarFicha();
           setAgregarTmdbId(tmdbId);

@@ -192,8 +192,9 @@ export function resumenAnual(anio, user, users, movies) {
  * "¿Qué vemos hoy?": películas que ninguno de los elegidos vio, ordenadas
  * por cuántos de ellos la quieren ver y por lo que opinaron los demás.
  */
-export function sugerencias(movies, elegidos, { genero = "", duracionMax = 0 } = {}) {
+export function sugerencias(movies, elegidos, { genero = "", duracionMax = 0, disponible = null } = {}) {
   return movies
+    .filter((m) => !disponible || disponible(m))
     .filter((m) => !elegidos.some((id) => vio(m, id)))
     .filter((m) => !m.anio || m.anio <= new Date().getFullYear()) // las que todavía no se estrenaron, no
     .filter((m) => !genero || generosDe(m).includes(genero))
