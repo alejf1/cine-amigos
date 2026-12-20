@@ -18,6 +18,7 @@ import RatingHistory from "./RatingHistory";
 import Comments from "./Comments";
 import MiniPoster from "./MiniPoster";
 import MasDelDirector from "./MasDelDirector";
+import DondeVerla from "./DondeVerla";
 import { generosDe, formatearDuracion } from "../lib/generos";
 import { promedio, ratingDe, vio, quiereVer, delMismoDirector, recomendacionPorDirector, peliculasDeSaga } from "../lib/stats";
 
@@ -49,6 +50,7 @@ export default function MovieDetail({
   onOpenProfile,
   sagaNombre,
   onAddFromTmdb,
+  onTmdbId,
 }) {
   const [verHistorial, setVerHistorial] = useState(false);
   const [recienPuntuada, setRecienPuntuada] = useState(false);
@@ -303,6 +305,8 @@ export default function MovieDetail({
                     })}
                   </ul>
                 </section>
+
+                <DondeVerla movie={movie} onTmdbId={(id) => onTmdbId?.(movie.id, id)} />
 
                 {/* Sinopsis y tráiler */}
                 <section>

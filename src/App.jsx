@@ -348,6 +348,7 @@ export default function App({ preselectedUser }) {
         sinopsis: payload.sinopsis,
         duracion: payload.duracion,
         director: payload.director,
+        tmdb_id: payload.tmdbId || null,
       };
       const { data: movieData, error: movieError } = await supabase
         .from("peliculas")
@@ -494,8 +495,23 @@ export default function App({ preselectedUser }) {
     }
   }
 
+  // Guarda el ID de TMDB de una película cargada antes de que existiera esa columna
+  async function guardarTmdbId(movieId, tmdbId) {
+    setMovies((prev) => prev.map((m) => (m.id === movieId ? { ...m, tmdb_id: tmdbId } : m)));
+    const { error } = await supabase.from("peliculas").update({ tmdb_id: tmdbId }).eq("id", movieId).is("tmdb_id", null);
+    if (error) console.error("No se pudo guardar el ID de TMDB:", error);
+  }
+
   async function updateMovie(movieId, updatedMovie) {
     if (!currentUser?.id) return false;
+    // Si cambió el título o el año, el ID de TMDB guardado puede ser de otra película
+    const antes = movies.find((m) => m.id === movieId);
+    const cambio =
+      antes &&
+      (antes.titulo !== updatedMovie.titulo ||
+        (antes.titulo_original || null) !== (updatedMovie.titulo_original || null) ||
+        Number(antes.anio) !== Number(updatedMovie.anio));
+    if (cambio) updatedMovie = { ...updatedMovie, tmdb_id: null };
     try {
       const { error } = await supabase
         .from("peliculas")
@@ -508,6 +524,7 @@ export default function App({ preselectedUser }) {
           sinopsis: updatedMovie.sinopsis,
           duracion: updatedMovie.duracion,
           director: updatedMovie.director,
+          ...(cambio ? { tmdb_id: null } : {}),
         })
         .eq("id", movieId)
         .eq("agregado_por", currentUser.id);
@@ -736,6 +753,7 @@ export default function App({ preselectedUser }) {
         movies={movies}
         onOpenMovie={(m) => abrirFicha(m.id, { reemplazar: true })}
         onOpenProfile={abrirPerfil}
+        onTmdbId={guardarTmdbId}
         onAddFromTmdb={(tmdbId) => {
           cerrarFicha();
           setAgregarTmdbId(tmdbId);
