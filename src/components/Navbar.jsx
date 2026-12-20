@@ -1,7 +1,6 @@
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { PlusIcon, PowerIcon, SunIcon, MoonIcon, ComputerDesktopIcon, CheckIcon, UserCircleIcon } from "@heroicons/react/24/outline";
+import { PlusIcon, BellIcon, PowerIcon, SunIcon, MoonIcon, ComputerDesktopIcon, CheckIcon, UserCircleIcon } from "@heroicons/react/24/outline";
 import { useTheme } from "../hooks/useTheme";
-import NotificationsDropdown from "./NotificationsDropdown";
 import { SectionTabs } from "./SectionNav";
 
 function cerrarSesion() {
@@ -9,7 +8,7 @@ function cerrarSesion() {
   window.location.reload();
 }
 
-export default function Navbar({ currentUser, onOpenAdd, notifications, markAsRead, seccion, irA, onOpenProfile }) {
+export default function Navbar({ currentUser, onOpenAdd, sinLeer = 0, onOpenNotifs, seccion, irA, onOpenProfile }) {
   const inicial = currentUser?.nombre?.charAt(0)?.toUpperCase() || "?";
   const { preferencia, elegir } = useTheme();
   const temas = [
@@ -40,7 +39,18 @@ export default function Navbar({ currentUser, onOpenAdd, notifications, markAsRe
             <span className="hidden sm:inline">Añadir</span>
           </button>
 
-          <NotificationsDropdown notifications={notifications} markAsRead={markAsRead} />
+          <button
+            onClick={onOpenNotifs}
+            className="relative w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 transition flex items-center justify-center"
+            aria-label={sinLeer ? `Notificaciones: ${sinLeer} sin leer` : "Notificaciones"}
+          >
+            <BellIcon className="w-6 h-6 text-gray-600" />
+            {sinLeer > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[1.25rem] h-5 px-1 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-[#21262d]">
+                {sinLeer > 9 ? "9+" : sinLeer}
+              </span>
+            )}
+          </button>
 
           <Menu as="div" className="relative">
             <MenuButton

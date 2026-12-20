@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import {
   XMarkIcon,
@@ -54,7 +54,19 @@ export default function MovieDetail({
   onTmdbId,
   onDisponibilidad,
   onOpenSaga,
+  foco,
+  onFocoUsado,
 }) {
+  // Si se abrió desde un aviso (comentario, plataforma), ir directo a esa parte
+  useEffect(() => {
+    if (!open || !foco) return;
+    const t = setTimeout(() => {
+      document.getElementById(foco)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      onFocoUsado?.();
+    }, 450);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al abrir
+  }, [open, foco]);
   const [verHistorial, setVerHistorial] = useState(false);
   const [recienPuntuada, setRecienPuntuada] = useState(false);
   const [compartido, setCompartido] = useState("");
@@ -309,11 +321,13 @@ export default function MovieDetail({
                   </ul>
                 </section>
 
+                <div id="seccion-donde-verla" className="scroll-mt-4">
                 <DondeVerla
                   movie={movie}
                   onTmdbId={(id) => onTmdbId?.(movie.id, id)}
                   onDatos={(d) => onDisponibilidad?.(movie.id, d)}
                 />
+                </div>
 
                 {/* Sinopsis y tráiler */}
                 <section>
@@ -437,6 +451,7 @@ export default function MovieDetail({
                   <MasDelDirector key={movie.director} director={movie.director} movies={movies} onAdd={onAddFromTmdb} />
                 )}
 
+                <div id="seccion-comentarios" className="scroll-mt-4">
                 <Comments
                   movieId={movie.id}
                   currentUser={currentUser}
@@ -444,6 +459,7 @@ export default function MovieDetail({
                   onCountChange={(n) => onCommentsCountChange?.(movie.id, n)}
                   onOpenProfile={onOpenProfile}
                 />
+                </div>
 
                 {esMia && (
                   <section className="flex gap-2 pt-2 border-t">
