@@ -19,6 +19,7 @@ import Comments from "./Comments";
 import MiniPoster from "./MiniPoster";
 import MasDelDirector from "./MasDelDirector";
 import DondeVerla from "./DondeVerla";
+import { nombreSaga } from "../lib/sagas";
 import { generosDe, formatearDuracion } from "../lib/generos";
 import { promedio, ratingDe, vio, quiereVer, delMismoDirector, recomendacionPorDirector, peliculasDeSaga } from "../lib/stats";
 
@@ -51,6 +52,8 @@ export default function MovieDetail({
   sagaNombre,
   onAddFromTmdb,
   onTmdbId,
+  onDisponibilidad,
+  onOpenSaga,
 }) {
   const [verHistorial, setVerHistorial] = useState(false);
   const [recienPuntuada, setRecienPuntuada] = useState(false);
@@ -306,7 +309,11 @@ export default function MovieDetail({
                   </ul>
                 </section>
 
-                <DondeVerla movie={movie} onTmdbId={(id) => onTmdbId?.(movie.id, id)} />
+                <DondeVerla
+                  movie={movie}
+                  onTmdbId={(id) => onTmdbId?.(movie.id, id)}
+                  onDatos={(d) => onDisponibilidad?.(movie.id, d)}
+                />
 
                 {/* Sinopsis y tráiler */}
                 <section>
@@ -335,7 +342,17 @@ export default function MovieDetail({
 
                 {saga.length > 1 && (
                   <section>
-                    <h3 className="font-semibold">Saga: {sagaNombre || "sin nombre"}</h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-semibold">Saga: {sagaNombre ? nombreSaga(sagaNombre) : "sin nombre"}</h3>
+                      {onOpenSaga && (
+                        <button
+                          onClick={() => onOpenSaga(movie.saga_id)}
+                          className="min-h-[40px] text-sm font-medium text-blue-700 shrink-0"
+                        >
+                          Ver saga completa
+                        </button>
+                      )}
+                    </div>
                     <p className="text-xs text-gray-500 mb-2">
                       Esta es la {posicionEnSaga}ª de {saga.length} en la colección.
                       {proximaDeSaga ? ` Te falta ver «${proximaDeSaga.titulo}».` : " Ya viste todas las demás."}

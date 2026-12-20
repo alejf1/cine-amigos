@@ -4,6 +4,7 @@ import { StarIcon, BookmarkIcon } from "@heroicons/react/24/solid";
 import MiniPoster from "./MiniPoster";
 import MovieNight from "./MovieNight";
 import Ruleta from "./Ruleta";
+import { cumplePlataforma, nombrePlataforma } from "../lib/plataformas";
 import ProximosEstrenos from "./ProximosEstrenos";
 import { sugerencias } from "../lib/stats";
 import { generosDisponibles, generosDe, formatearDuracion } from "../lib/generos";
@@ -21,17 +22,38 @@ function nombres(lista) {
 }
 
 /** "¿Qué vemos hoy?": propone películas que nadie de los elegidos vio. */
-export default function WhatToWatch({ movies, users, currentUser, userNames, onOpen, onAddFromTmdb }) {
+export default function WhatToWatch({
+  movies,
+  users,
+  currentUser,
+  userNames,
+  onOpen,
+  onAddFromTmdb,
+  disponibilidad,
+  onUsarDisponibilidad,
+}) {
   const [elegidos, setElegidos] = useState(currentUser ? [currentUser.id] : []);
   const [genero, setGenero] = useState("");
   const [duracionMax, setDuracionMax] = useState(0);
   const [indice, setIndice] = useState(0);
   const [ruleta, setRuleta] = useState(false);
+  const [donde, setDonde] = useState(""); // "" | "grupo" | "gratis"
+
+  // Plataformas de los que van a ver la película (alcanza con que una persona la tenga)
+  const plataformasGrupo = useMemo(
+    () => [...new Set(users.filter((u) => elegidos.includes(u.id)).flatMap((u) => u.plataformas || []))],
+    [users, elegidos],
+  );
+  const mapa = disponibilidad?.mapa || {};
+  const disponible = donde
+    ? (m) => cumplePlataforma(mapa[m.id], donde === "gratis" ? "gratis" : "mias", plataformasGrupo)
+    : null;
 
   const generos = useMemo(() => generosDisponibles(movies), [movies]);
   const lista = useMemo(
-    () => sugerencias(movies, elegidos, { genero, duracionMax }),
-    [movies, elegidos, genero, duracionMax],
+    () => sugerencias(movies, elegidos, { genero, duracionMax, disponible }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `disponible` depende de donde, mapa y plataformasGrupo
+    [movies, elegidos, genero, duracionMax, donde, mapa, plataformasGrupo],
   );
 
   const actual = lista.length ? lista[indice % lista.length] : null;
@@ -111,7 +133,33 @@ export default function WhatToWatch({ movies, users, currentUser, userNames, onO
               <option key={d.valor} value={d.valor}>{d.label}</option>
             ))}
           </select>
+          <select
+            value={donde}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v) onUsarDisponibilidad?.();
+              cambiarFiltro(() => setDonde(v));
+            }}
+            className="col-span-2 min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-base sm:text-sm md:w-64"
+            aria-label="Dónde verla"
+          >
+            <option value="">Dónde: en cualquier lado</option>
+            <option value="grupo" disabled={!plataformasGrupo.length}>
+              {plataformasGrupo.length ? "En nuestras plataformas" : "En nuestras plataformas (nadie eligió las suyas)"}
+            </option>
+            <option value="gratis">Gratis</option>
+          </select>
         </div>
+        {donde && disponibilidad?.progreso && (
+          <p className="text-sm text-blue-700 bg-blue-50 rounded-lg px-3 py-2" role="status">
+            Revisando plataformas… {disponibilidad.progreso.hechas} de {disponibilidad.progreso.total}
+          </p>
+        )}
+        {donde === "grupo" && plataformasGrupo.length > 0 && (
+          <p className="text-xs text-gray-600">
+            Disponibles en: {plataformasGrupo.map(nombrePlataforma).join(", ")} (o gratis).
+          </p>
+        )}
       </section>
 
       <MovieNight

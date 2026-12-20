@@ -1,5 +1,6 @@
 import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/24/outline";
-import { StarIcon, BookmarkIcon } from "@heroicons/react/24/solid";
+import { StarIcon, BookmarkIcon, Square2StackIcon } from "@heroicons/react/24/solid";
+import { PLATAFORMAS } from "../lib/plataformas";
 
 const ORDENES = [
   { id: "sugerido", label: "Orden: sugerido" },
@@ -24,7 +25,14 @@ export default function MovieFilters({
   setOrden,
   cantidad,
   cantidadQuieroVer,
+  cantidadSagas,
+  plataforma,
+  setPlataforma,
+  misPlataformas = [],
+  onConfigPlataformas,
+  progresoPlataformas,
 }) {
+  const esSagas = filter === "sagas";
   const chips = [
     { id: "all", label: "Todas", on: "bg-gray-800 text-white", off: "bg-white text-gray-700 border border-gray-200" },
     { id: "seen", label: "Vistas", on: "bg-green-700 text-white", off: "bg-green-50 text-green-700 border border-green-100" },
@@ -42,6 +50,13 @@ export default function MovieFilters({
       Icon: StarIcon,
       on: "bg-amber-700 text-white",
       off: "bg-amber-50 text-amber-700 border border-amber-100",
+    },
+    {
+      id: "sagas",
+      label: `Sagas${cantidadSagas ? ` (${cantidadSagas})` : ""}`,
+      Icon: Square2StackIcon,
+      on: "bg-purple-700 text-white",
+      off: "bg-purple-50 text-purple-800 border border-purple-100",
     },
   ];
 
@@ -94,7 +109,8 @@ export default function MovieFilters({
           id="filtro-genero"
           value={genero}
           onChange={(e) => setGenero(e.target.value)}
-          className="min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-base sm:text-sm md:w-48"
+          disabled={esSagas}
+          className="min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-base sm:text-sm md:w-48 disabled:opacity-60"
         >
           <option value="">Género: todos</option>
           {generos.map((g) => (
@@ -107,7 +123,7 @@ export default function MovieFilters({
           id="filtro-orden"
           value={filter === "ranking" ? "promedio" : orden}
           onChange={(e) => setOrden(e.target.value)}
-          disabled={filter === "ranking"}
+          disabled={filter === "ranking" || esSagas}
           className="min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-base sm:text-sm md:w-64 disabled:opacity-60"
         >
           {ORDENES.map((o) => (
@@ -115,10 +131,42 @@ export default function MovieFilters({
           ))}
         </select>
 
+        <label className="sr-only" htmlFor="filtro-plataforma">Dónde verla</label>
+        <select
+          id="filtro-plataforma"
+          value={plataforma}
+          onChange={(e) => (e.target.value === "__config" ? onConfigPlataformas() : setPlataforma(e.target.value))}
+          disabled={esSagas}
+          className="col-span-2 min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-base sm:text-sm md:w-56 disabled:opacity-60"
+        >
+          <option value="">Dónde: en cualquier lado</option>
+          {misPlataformas.length > 0 && <option value="mias">En mis plataformas</option>}
+          <option value="gratis">Gratis</option>
+          <optgroup label="Plataforma">
+            {PLATAFORMAS.filter((p) => !["youtube", "googleplay"].includes(p.id)).map((p) => (
+              <option key={p.id} value={p.id}>{p.nombre}</option>
+            ))}
+          </optgroup>
+          <option value="__config">{misPlataformas.length ? "Cambiar mis plataformas…" : "Elegir mis plataformas…"}</option>
+        </select>
+
         <span className="col-span-2 text-xs text-gray-500 md:ml-auto">
-          {cantidad} película{cantidad !== 1 ? "s" : ""}
+          {esSagas ? `${cantidad} saga${cantidad !== 1 ? "s" : ""}` : `${cantidad} película${cantidad !== 1 ? "s" : ""}`}
         </span>
       </div>
+
+      {progresoPlataformas && plataforma && !esSagas && (
+        <div className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-700" role="status">
+          Revisando en qué plataformas está cada película… {progresoPlataformas.hechas} de {progresoPlataformas.total}
+          <div className="mt-1.5 h-1.5 rounded-full bg-blue-100 overflow-hidden">
+            <div
+              className="h-full bg-blue-600 transition-all"
+              style={{ width: `${(progresoPlataformas.hechas / progresoPlataformas.total) * 100}%` }}
+            />
+          </div>
+          <p className="text-xs mt-1">Es una sola vez: queda guardado para todo el grupo.</p>
+        </div>
+      )}
     </div>
   );
 }
