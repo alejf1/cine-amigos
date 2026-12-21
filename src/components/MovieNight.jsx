@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckIcon, ArrowPathIcon, ShareIcon, TrophyIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { supabase } from "../supabaseClient";
+import ModoCine from "./ModoCine";
 import { formatearDuracion } from "../lib/generos";
 
 const DOS_DIAS = 2 * 24 * 60 * 60 * 1000;
@@ -28,6 +29,21 @@ export default function MovieNight({ movies, users, currentUser, userNames, cand
   const [elegidas, setElegidas] = useState([]);
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [revelacion, setRevelacion] = useState(null); // { conSonido } mientras se muestra el Modo cine
+
+  // Si se cerró hace poco y en este dispositivo todavía no se vio la revelación, se muestra una vez
+  useEffect(() => {
+    if (!noche?.cerrada_en) return;
+    const clave = `revelacion-${noche.id}`;
+    let vista = false;
+    try {
+      vista = !!localStorage.getItem(clave);
+      localStorage.setItem(clave, "1");
+    } catch {
+      /* sin almacenamiento */
+    }
+    if (!vista && Date.now() - Date.parse(noche.cerrada_en) < 12 * 60 * 60 * 1000) setRevelacion({ conSonido: false });
+  }, [noche?.id, noche?.cerrada_en]);
 
   const porId = useMemo(() => Object.fromEntries(movies.map((m) => [m.id, m])), [movies]);
 
@@ -112,6 +128,12 @@ export default function MovieNight({ movies, users, currentUser, userNames, cand
     if (!noche) return;
     const { error } = await supabase.from("noches").update({ cerrada_en: new Date().toISOString() }).eq("id", noche.id);
     if (error) return alert("No se pudo cerrar la votación.");
+    try {
+      localStorage.setItem(`revelacion-${noche.id}`, "1");
+    } catch {
+      /* sin almacenamiento */
+    }
+    setRevelacion({ conSonido: true }); // lo tocó esta persona: puede sonar el redoble
     cargar();
   }
 
@@ -315,6 +337,14 @@ export default function MovieNight({ movies, users, currentUser, userNames, cand
             Cerrar y ver ganadora
           </button>
         )}
+        {cerrada && pelGanadora && (
+          <button
+            onClick={() => setRevelacion({ conSonido: true })}
+            className="min-h-[44px] px-4 rounded-md bg-gray-100 text-gray-800 text-sm font-medium hover:bg-gray-200"
+          >
+            Ver la revelación
+          </button>
+        )}
         {cerrada && (
           <button
             onClick={() => setArmando(true)}
@@ -324,6 +354,19 @@ export default function MovieNight({ movies, users, currentUser, userNames, cand
           </button>
         )}
       </div>
+
+      <ModoCine
+        open={!!revelacion && cerrada}
+        onClose={() => setRevelacion(null)}
+        pelicula={pelGanadora}
+        votos={gana?.n || 0}
+        total={votos.length}
+        conSonido={revelacion?.conSonido}
+        onVerFicha={(m) => {
+          setRevelacion(null);
+          onOpen(m);
+        }}
+      />
     </section>
   );
 }

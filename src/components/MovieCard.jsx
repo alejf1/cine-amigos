@@ -58,7 +58,7 @@ export default function MovieCard({
           aria-label={`Abrir ficha de ${movie.titulo}`}
         >
           {movie.poster ? (
-            <img src={movie.poster} alt="" loading="lazy" className="w-full h-full object-cover" />
+            <img src={movie.poster} alt="" loading="lazy" data-poster-id={movie.id} className="w-full h-full object-cover" />
           ) : (
             <span className="w-full h-full flex items-center justify-center text-gray-500 font-semibold p-2 text-center">
               {movie.titulo}

@@ -94,3 +94,41 @@
 @media (prefers-reduced-motion: reduce) {
   .historia-entra { animation: none; }
 }
+
+/* Transición póster → ficha (navegadores con View Transitions) */
+::view-transition-group(poster-ficha) {
+  animation-duration: 0.45s;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+::view-transition-image-pair(poster-ficha) {
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.25s;
+}
+@keyframes ficha-sube {
+  from { transform: translateY(48px); opacity: 0; }
+}
+@keyframes ficha-baja {
+  to { transform: translateY(48px); opacity: 0; }
+}
+@keyframes ficha-fondo-entra { from { opacity: 0; } }
+@keyframes ficha-fondo-sale { to { opacity: 0; } }
+::view-transition-new(ficha-panel):only-child { animation: ficha-sube 0.4s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+::view-transition-old(ficha-panel):only-child { animation: ficha-baja 0.3s ease-in both; }
+::view-transition-new(ficha-fondo):only-child { animation: ficha-fondo-entra 0.3s ease-out both; }
+::view-transition-old(ficha-fondo):only-child { animation: ficha-fondo-sale 0.25s ease-in both; }
+
+/* Modo cine (Noche de cine) */
+@keyframes modo-cine-cae {
+  from { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  to { transform: translateY(105vh) rotate(540deg); opacity: 0.9; }
+}
+.modo-cine-confeti { animation-name: modo-cine-cae; animation-timing-function: linear; animation-fill-mode: both; }
+@keyframes modo-cine-pop {
+  from { transform: scale(1.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.modo-cine-cuenta { animation: modo-cine-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; }

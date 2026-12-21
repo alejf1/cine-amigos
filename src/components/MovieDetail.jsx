@@ -20,6 +20,7 @@ import MiniPoster from "./MiniPoster";
 import MasDelDirector from "./MasDelDirector";
 import DondeVerla from "./DondeVerla";
 import { nombreSaga } from "../lib/sagas";
+import { conTransiciones } from "../hooks/useHashRoute";
 import { generosDe, formatearDuracion } from "../lib/generos";
 import { promedio, ratingDe, vio, quiereVer, delMismoDirector, recomendacionPorDirector, peliculasDeSaga } from "../lib/stats";
 
@@ -138,55 +139,71 @@ export default function MovieDetail({
     onClose();
   }
 
+  // Si el navegador hace la transición del póster, el diálogo no anima por su cuenta
+  const animaNavegador = conTransiciones();
+
   return (
     <Dialog open={open} onClose={onClose} className="relative z-50">
       <DialogBackdrop
-        transition
-        className="fixed inset-0 bg-black/50 transition-opacity duration-200 data-[closed]:opacity-0"
+        transition={!animaNavegador}
+        className="fixed inset-0 bg-black/50 transition-opacity duration-200 data-[closed]:opacity-0 [view-transition-name:ficha-fondo]"
       />
       <div className="fixed inset-0 flex items-end md:items-center justify-center md:p-6">
         <DialogPanel
-          transition
-          className="w-full md:max-w-3xl h-[94dvh] md:h-auto md:max-h-[90vh] bg-white rounded-t-2xl md:rounded-2xl shadow-xl flex flex-col overflow-hidden transition duration-200 ease-out data-[closed]:translate-y-8 data-[closed]:opacity-0 md:data-[closed]:translate-y-0 md:data-[closed]:scale-95"
+          transition={!animaNavegador}
+          className="[view-transition-name:ficha-panel] w-full md:max-w-3xl h-[94dvh] md:h-auto md:max-h-[90vh] bg-white rounded-t-2xl md:rounded-2xl shadow-xl flex flex-col overflow-hidden transition duration-200 ease-out data-[closed]:translate-y-8 data-[closed]:opacity-0 md:data-[closed]:translate-y-0 md:data-[closed]:scale-95"
         >
-          {/* Encabezado fijo */}
-          <div className="relative flex items-center justify-center border-b px-4 py-2">
-            <span className="md:hidden w-10 h-1.5 rounded-full bg-gray-300" aria-hidden="true" />
-            <button
-              onClick={onClose}
-              className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100"
-              aria-label="Cerrar ficha"
-            >
-              <XMarkIcon className="w-6 h-6" />
-            </button>
-            <span className="hidden md:block text-sm text-gray-500 py-2">Ficha de la película</span>
-          </div>
-
           {/* Contenido con scroll */}
           <div className="flex-1 overflow-y-auto overscroll-contain">
-            <div className="p-4 md:p-6 md:grid md:grid-cols-[200px_1fr] md:gap-6">
-              {/* Póster + datos principales */}
-              <div className="flex gap-4 md:block">
-                <div className="w-28 md:w-full shrink-0 aspect-[2/3] rounded-lg overflow-hidden bg-gray-200 shadow">
-                  {movie.poster ? (
-                    <img src={movie.poster} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-xs text-gray-500 p-2 text-center">
-                      {movie.titulo}
-                    </div>
-                  )}
+            {/* Portada: el póster de fondo, desenfocado, con una capa oscura para que el texto se lea siempre */}
+            <div className="relative overflow-hidden bg-[#0b0d12]">
+              {movie.poster && (
+                <img
+                  src={movie.poster}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-60"
+                />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/65 to-black/90" aria-hidden="true" />
+              <div className="relative px-4 pt-2 pb-5 md:px-6 md:pt-6 md:pb-6">
+                <div className="flex justify-center md:hidden" aria-hidden="true">
+                  <span className="w-10 h-1.5 rounded-full bg-[#ffffff66]" />
                 </div>
-                <div className="min-w-0 md:hidden">
-                  <DialogTitle className="text-xl font-bold leading-tight">{movie.titulo}</DialogTitle>
-                  <Datos meta={meta} movie={movie} generos={generos} userNames={userNames} />
+                <button
+                  onClick={onClose}
+                  className="absolute right-2 top-2 md:right-3 md:top-3 w-11 h-11 flex items-center justify-center rounded-full bg-black/40 text-[#fff] hover:bg-black/60"
+                  aria-label="Cerrar ficha"
+                >
+                  <XMarkIcon className="w-6 h-6" />
+                </button>
+                <div className="mt-3 md:mt-0 flex gap-4 md:gap-6 items-end">
+                  <div
+                    data-ficha-poster
+                    className="w-28 md:w-44 shrink-0 aspect-[2/3] rounded-lg overflow-hidden bg-[#ffffff1a] shadow-2xl ring-1 ring-[#ffffff33]"
+                  >
+                    {movie.poster ? (
+                      <img src={movie.poster} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-[#e5e7eb] p-2 text-center">
+                        {movie.titulo}
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 pb-1 text-[#fff] [text-shadow:0_1px_8px_rgba(0,0,0,0.6)]">
+                    <DialogTitle className="text-2xl md:text-4xl font-extrabold leading-tight">{movie.titulo}</DialogTitle>
+                    {movie.titulo_original && movie.titulo_original !== movie.titulo && (
+                      <p className="text-sm text-[#e5e7eb] mt-0.5" title="Título original">{movie.titulo_original}</p>
+                    )}
+                    {meta && <p className="text-sm text-[#e5e7eb] mt-1">{meta}</p>}
+                  </div>
                 </div>
               </div>
+            </div>
 
-              <div className="mt-4 md:mt-0 space-y-5 min-w-0">
-                <div className="hidden md:block">
-                  <h2 className="text-2xl font-bold leading-tight">{movie.titulo}</h2>
-                  <Datos meta={meta} movie={movie} generos={generos} userNames={userNames} />
-                </div>
+            <div className="p-4 md:p-6">
+              <div className="space-y-5 min-w-0">
+                <Datos movie={movie} generos={generos} userNames={userNames} />
 
                 {/* Acciones */}
                 <div className="grid grid-cols-3 gap-2">
@@ -487,14 +504,10 @@ export default function MovieDetail({
   );
 }
 
-function Datos({ meta, movie, generos, userNames }) {
+function Datos({ movie, generos, userNames }) {
   const autor = movie.agregado_por ? userNames[movie.agregado_por] : null;
   return (
-    <div className="mt-1 space-y-1.5 text-sm text-gray-600">
-      {movie.titulo_original && movie.titulo_original !== movie.titulo && (
-        <p className="text-gray-500" title="Título original">{movie.titulo_original}</p>
-      )}
-      {meta && <p>{meta}</p>}
+    <div className="space-y-1.5 text-sm text-gray-600">
       {generos.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {generos.map((g) => (
