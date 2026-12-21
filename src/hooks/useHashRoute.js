@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 // Navegación por hash:
 //   #/peliculas, #/quevemos, #/grupo, #/anio          → secciones
@@ -25,16 +26,66 @@ function armar({ seccion, perfilId, fichaId }) {
   return h;
 }
 
+// ---- Transición del póster a la ficha (View Transitions del navegador) ----
+
+export const conTransiciones = () =>
+  typeof document !== "undefined" &&
+  "startViewTransition" in document &&
+  !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+const NOMBRE = "poster-ficha";
+
+// El póster de esa película que se ve en pantalla (en la grilla, en "Para vos", etc.)
+function posterVisible(id) {
+  if (!id) return null;
+  for (const el of document.querySelectorAll(`[data-poster-id="${CSS.escape(id)}"]`)) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth) return el;
+  }
+  return null;
+}
+
+/**
+ * Cambia de ruta. Si se abre o se cierra una ficha y el navegador lo permite,
+ * el póster "viaja" entre la grilla y la ficha.
+ */
+function cambiarRuta(anterior, nueva, setRuta) {
+  const cambiaFicha = anterior.fichaId !== nueva.fichaId;
+  if (!cambiaFicha || !conTransiciones()) {
+    setRuta(nueva);
+    return;
+  }
+  const abre = !anterior.fichaId && nueva.fichaId;
+  const cierra = anterior.fichaId && !nueva.fichaId;
+  const desde = abre ? posterVisible(nueva.fichaId) : cierra ? document.querySelector("[data-ficha-poster]") : null;
+  if (desde) desde.style.viewTransitionName = NOMBRE;
+  let hasta = null;
+  const t = document.startViewTransition(() => {
+    if (desde) desde.style.viewTransitionName = "";
+    flushSync(() => setRuta(nueva));
+    if (desde) {
+      hasta = abre ? document.querySelector("[data-ficha-poster]") : posterVisible(anterior.fichaId);
+      if (hasta) hasta.style.viewTransitionName = NOMBRE;
+    }
+  });
+  t.finished.finally(() => {
+    if (hasta) hasta.style.viewTransitionName = "";
+  });
+}
+
 export function useHashRoute() {
   const [ruta, setRuta] = useState(leer);
+  const rutaRef = useRef(ruta);
+  rutaRef.current = ruta;
   const fichaAbiertaAca = useRef(false);
   const perfilAbiertoAca = useRef(false);
 
+  const actualizar = useCallback(() => cambiarRuta(rutaRef.current, leer(), setRuta), []);
+
   useEffect(() => {
-    const onHash = () => setRuta(leer());
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+    window.addEventListener("hashchange", actualizar);
+    return () => window.removeEventListener("hashchange", actualizar);
+  }, [actualizar]);
 
   const irA = useCallback((seccion) => {
     fichaAbiertaAca.current = false;
@@ -62,9 +113,9 @@ export function useHashRoute() {
     } else {
       // Se entró con un link directo a la ficha
       window.history.replaceState(null, "", armar({ ...leer(), fichaId: null }));
-      setRuta(leer());
+      actualizar();
     }
-  }, []);
+  }, [actualizar]);
 
   // Abrir un perfil. Si había una ficha abierta, la reemplaza (así "atrás"
   // desde el perfil vuelve a donde estabas antes de la ficha).
