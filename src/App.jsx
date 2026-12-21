@@ -931,8 +931,10 @@ export default function App({ preselectedUser }) {
         addMovie={addMovie}
         updateRating={updateRating}
         setWatchlist={setWatchlist}
-        onAdded={(id) => {
+        onAdded={(id, plataformas) => {
           setIsAddModalOpen(false);
+          // Lo que se vio al cargarla queda guardado para el filtro de plataformas
+          if (plataformas) disponibilidad.registrar(id, plataformas);
           abrirFicha(id);
         }}
         onOpenExisting={(id) => {
