@@ -13,6 +13,7 @@ import {
   UserIcon,
 } from "@heroicons/react/24/outline";
 import StarRating from "./StarRating";
+import DondeVerla from "./DondeVerla";
 import { buscarPeliculas, armarPelicula, partesDeSaga, buscarCargada, peliculasDePersona } from "../lib/tmdb";
 import { formatearDuracion } from "../lib/generos";
 
@@ -81,6 +82,7 @@ export default function AddMovieSheet({
   const [estado, setEstado] = useState("vista");
   const [rating, setRating] = useState(0);
   const [partes, setPartes] = useState([]);
+  const [disponibilidad, setDisponibilidad] = useState(null);
   const [extras, setExtras] = useState([]); // partes de la saga elegidas para sumar
   const [guardando, setGuardando] = useState("");
   const [manual, setManual] = useState(VACIO_MANUAL);
@@ -155,6 +157,7 @@ export default function AddMovieSheet({
   async function elegir(r) {
     setPaso("confirmar");
     setDetalle(null);
+    setDisponibilidad(null);
     setPartes([]);
     setExtras([]);
     setEstado(inicialEstado);
@@ -214,7 +217,7 @@ export default function AddMovieSheet({
     }
     if (fallidas) alert(`No se pudieron sumar ${fallidas} película${fallidas > 1 ? "s" : ""} de la saga.`);
     setGuardando("");
-    onAdded(res.id);
+    onAdded(res.id, disponibilidad?.tmdbId === datos.tmdbId ? disponibilidad : null);
   }
 
   function guardarManual(e) {
@@ -440,6 +443,19 @@ export default function AddMovieSheet({
                     </div>
 
                     <p className="text-sm text-gray-700 leading-relaxed line-clamp-5">{detalle.sinopsis}</p>
+
+                    {/* Dónde verla, antes de agregarla (se guarda junto con la película) */}
+                    <DondeVerla
+                      key={detalle.tmdbId}
+                      movie={{
+                        id: `tmdb-${detalle.tmdbId}`,
+                        tmdb_id: detalle.tmdbId,
+                        titulo: detalle.titulo,
+                        titulo_original: detalle.titulo_original,
+                        anio: detalle.anio,
+                      }}
+                      onDatos={setDisponibilidad}
+                    />
 
                     {yaEsta ? (
                       <div className="rounded-xl border border-amber-300 bg-amber-50 p-3">
