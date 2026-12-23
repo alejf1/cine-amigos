@@ -241,3 +241,47 @@ export function buscarCargada(movies, { titulo, tituloOriginal, anio }) {
     }) || null
   );
 }
+
+const trailers = new Map();
+/**
+ * Clave de YouTube del tráiler de una película (primero en castellano, si no en inglés).
+ * Devuelve null si TMDB no tiene ninguno.
+ */
+export function trailerDe(tmdbId) {
+  if (!tmdbId) return Promise.resolve(null);
+  if (!trailers.has(tmdbId)) {
+    const elegir = (lista) => {
+      const yt = (lista || []).filter((v) => v.site === "YouTube" && v.key);
+      const orden = (v) => (v.type === "Trailer" ? 0 : v.type === "Teaser" ? 1 : 2) + (v.official ? 0 : 0.5);
+      return yt.sort((a, b) => orden(a) - orden(b))[0]?.key || null;
+    };
+    const p = (async () => {
+      const es = await tmdb(`/movie/${tmdbId}/videos`, { language: "es-ES" }).catch(() => ({}));
+      const clave = elegir(es.results);
+      if (clave) return clave;
+      const en = await tmdb(`/movie/${tmdbId}/videos`, { language: "en-US" }).catch(() => ({}));
+      return elegir(en.results);
+    })();
+    trailers.set(tmdbId, p);
+  }
+  return trailers.get(tmdbId);
+}
+
+/**
+ * Busca en TMDB una película por título exacto (como lo guarda Letterboxd) y año.
+ * Sólo acepta un resultado con el mismo título (en cualquier idioma) y el año a ±1.
+ * Devuelve { id, titulo, tituloOriginal, anio } o null.
+ */
+export async function identificarPorTitulo(nombre, anio) {
+  const clave = normalizarNombre(nombre);
+  const probar = async (params) => {
+    const d = await tmdb("/search/movie", { query: nombre, include_adult: "false", ...params }).catch(() => ({ results: [] }));
+    return (d.results || []).find((r) => {
+      const a = anioDe(r.release_date);
+      const mismoAnio = !anio || !a || Math.abs(a - anio) <= 1;
+      return mismoAnio && (normalizarNombre(r.title) === clave || normalizarNombre(r.original_title) === clave);
+    });
+  };
+  const r = (await probar({ language: "en-US", ...(anio ? { year: String(anio) } : {}) })) || (await probar({ language: "es-ES" }));
+  return r ? { id: r.id, titulo: r.title, tituloOriginal: r.original_title, anio: anioDe(r.release_date) } : null;
+}

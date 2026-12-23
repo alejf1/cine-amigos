@@ -7,7 +7,6 @@ import {
   BookmarkIcon,
   PencilIcon,
   TrashIcon,
-  PlayCircleIcon,
   ShareIcon,
   CheckCircleIcon,
   ClockIcon,
@@ -19,6 +18,11 @@ import Comments from "./Comments";
 import MiniPoster from "./MiniPoster";
 import MasDelDirector from "./MasDelDirector";
 import DondeVerla from "./DondeVerla";
+import Trailer from "./Trailer";
+import RecomendarSheet from "./RecomendarSheet";
+import { compartirTarjeta } from "../lib/tarjeta";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { PhotoIcon, LinkIcon, PaperAirplaneIcon, HeartIcon } from "@heroicons/react/24/outline";
 import { nombreSaga } from "../lib/sagas";
 import { conTransiciones } from "../hooks/useHashRoute";
 import { generosDe, formatearDuracion } from "../lib/generos";
@@ -57,7 +61,12 @@ export default function MovieDetail({
   onOpenSaga,
   foco,
   onFocoUsado,
+  recibidas = [], // recomendaciones que me hicieron de esta película: [{ de_usuario, mensaje }]
+  enviadas = [], // a quiénes ya se la recomendé
+  onRecomendar,
 }) {
+  const [recomendando, setRecomendando] = useState(false);
+
   // Si se abrió desde un aviso (comentario, plataforma), ir directo a esa parte
   useEffect(() => {
     if (!open || !foco) return;
@@ -91,9 +100,6 @@ export default function MovieDetail({
   const posicionEnSaga = saga.findIndex((m) => m.id === movie.id) + 1;
   const proximaDeSaga = saga.find((m) => m.id !== movie.id && !vio(m, uid));
   const recomendada = miRating >= 4 ? recomendacionPorDirector(movie, movies, uid) : null;
-  const trailer = `https://www.youtube.com/results?search_query=${encodeURIComponent(
-    `${movie.titulo} ${movie.anio || ""} trailer`,
-  )}`;
 
   async function puntuar(n) {
     if (!loVi) return;
@@ -105,6 +111,18 @@ export default function MovieDetail({
     }
     await updateRating(movie.id, uid, n);
     setRecienPuntuada(n >= 4);
+  }
+
+  // Imagen con los votos del grupo, para WhatsApp o historias
+  async function compartirImagen() {
+    setCompartido("Armando la imagen…");
+    try {
+      const r = await compartirTarjeta(movie, userNames);
+      setCompartido(r === "descargada" ? "Imagen descargada" : "");
+    } catch {
+      setCompartido("No se pudo armar la imagen");
+    }
+    setTimeout(() => setCompartido(""), 2500);
   }
 
   // Compartir: en el celular abre el menú del sistema (WhatsApp, etc.);
@@ -204,6 +222,20 @@ export default function MovieDetail({
             <div className="p-4 md:p-6">
               <div className="space-y-5 min-w-0">
                 <Datos movie={movie} generos={generos} userNames={userNames} />
+
+                {recibidas.length > 0 && (
+                  <div className="rounded-xl bg-pink-50 border border-pink-100 dark:bg-[#3b1023] dark:border-[#5b1a36] px-3 py-2.5 flex gap-2">
+                    <HeartIcon className="w-5 h-5 text-pink-700 dark:text-[#f9a8d4] shrink-0 mt-0.5" />
+                    <div className="text-sm text-gray-800 space-y-1">
+                      {recibidas.map((r) => (
+                        <p key={r.de_usuario}>
+                          <strong>Te la recomendó {userNames[r.de_usuario] || "alguien"}</strong>
+                          {r.mensaje ? <span className="text-gray-700">: «{r.mensaje}»</span> : null}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Acciones */}
                 <div className="grid grid-cols-3 gap-2">
@@ -353,21 +385,47 @@ export default function MovieDetail({
                     {movie.sinopsis || "Sin sinopsis disponible."}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <a
-                      href={trailer}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-md bg-gray-900 text-white text-sm font-medium hover:bg-black"
-                    >
-                      <PlayCircleIcon className="w-5 h-5" /> Ver tráiler
-                    </a>
-                    <button
-                      onClick={compartir}
-                      className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-md bg-gray-100 text-gray-800 text-sm font-medium hover:bg-gray-200"
-                    >
-                      {compartido === "Link copiado" ? <CheckCircleIcon className="w-5 h-5" /> : <ShareIcon className="w-5 h-5" />}
-                      {compartido || "Compartir"}
-                    </button>
+                    <Trailer tmdbId={movie.tmdb_id} titulo={movie.titulo_original || movie.titulo} anio={movie.anio} />
+                    {onRecomendar && users.length > 1 && (
+                      <button
+                        onClick={() => setRecomendando(true)}
+                        className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
+                      >
+                        <PaperAirplaneIcon className="w-5 h-5" /> Recomendar
+                      </button>
+                    )}
+                    <Menu as="div" className="relative">
+                      <MenuButton className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-md bg-gray-100 text-gray-800 text-sm font-medium hover:bg-gray-200">
+                        {compartido === "Link copiado" ? <CheckCircleIcon className="w-5 h-5" /> : <ShareIcon className="w-5 h-5" />}
+                        {compartido || "Compartir"}
+                      </MenuButton>
+                      <MenuItems
+                        anchor="bottom start"
+                        className="z-[70] w-64 mt-1 rounded-xl bg-white shadow-lg ring-1 ring-black/10 p-1 focus:outline-none"
+                      >
+                        <MenuItem>
+                          <button
+                            onClick={compartirImagen}
+                            className="w-full min-h-[48px] flex items-center gap-3 rounded-lg px-3 text-left text-sm data-[focus]:bg-gray-100"
+                          >
+                            <PhotoIcon className="w-5 h-5 text-gray-600" />
+                            <span>
+                              <span className="block font-medium">Imagen con los votos</span>
+                              <span className="block text-xs text-gray-600">Para WhatsApp o historias</span>
+                            </span>
+                          </button>
+                        </MenuItem>
+                        <MenuItem>
+                          <button
+                            onClick={compartir}
+                            className="w-full min-h-[48px] flex items-center gap-3 rounded-lg px-3 text-left text-sm data-[focus]:bg-gray-100"
+                          >
+                            <LinkIcon className="w-5 h-5 text-gray-600" />
+                            <span className="font-medium">Link a la ficha</span>
+                          </button>
+                        </MenuItem>
+                      </MenuItems>
+                    </Menu>
                   </div>
                 </section>
 
@@ -500,6 +558,15 @@ export default function MovieDetail({
           </div>
         </DialogPanel>
       </div>
+      <RecomendarSheet
+        open={recomendando}
+        onClose={() => setRecomendando(false)}
+        movie={movie}
+        users={users}
+        currentUser={currentUser}
+        enviadas={enviadas}
+        onEnviar={(para, mensaje) => onRecomendar(movie.id, para, mensaje)}
+      />
     </Dialog>
   );
 }

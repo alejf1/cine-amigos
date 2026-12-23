@@ -12,6 +12,7 @@ export default function MovieGrid({
   resetKey,
   rankingMode = false,
   emptyMessage,
+  recomendadas = {},
 }) {
   const [requestedPage, setCurrentPage] = useState(1);
   const moviesPerPage = 12;
@@ -83,6 +84,7 @@ export default function MovieGrid({
               updateRating={updateRating}
               toggleWatchlist={toggleWatchlist}
               onOpen={onOpen}
+              recomendadaPor={(recomendadas[m.id] || []).map((r) => userNames[r.de_usuario] || "alguien")}
             />
           ))}
         </div>

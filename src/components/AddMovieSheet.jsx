@@ -14,6 +14,7 @@ import {
 } from "@heroicons/react/24/outline";
 import StarRating from "./StarRating";
 import DondeVerla from "./DondeVerla";
+import Trailer from "./Trailer";
 import { buscarPeliculas, armarPelicula, partesDeSaga, buscarCargada, peliculasDePersona } from "../lib/tmdb";
 import { formatearDuracion } from "../lib/generos";
 
@@ -443,6 +444,13 @@ export default function AddMovieSheet({
                     </div>
 
                     <p className="text-sm text-gray-700 leading-relaxed line-clamp-5">{detalle.sinopsis}</p>
+                    <Trailer
+                      key={`t-${detalle.tmdbId}`}
+                      tmdbId={detalle.tmdbId}
+                      titulo={detalle.titulo_original || detalle.titulo}
+                      anio={detalle.anio}
+                      className="w-full sm:w-auto justify-center"
+                    />
 
                     {/* Dónde verla, antes de agregarla (se guarda junto con la película) */}
                     <DondeVerla

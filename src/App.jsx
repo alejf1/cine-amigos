@@ -24,6 +24,7 @@ import { resumenSagas, ordenarSagas, buscarSagas } from "./lib/sagas";
 import useDisponibilidad from "./hooks/useDisponibilidad";
 import MisPlataformas from "./components/MisPlataformas";
 import NotificationsPanel from "./components/NotificationsPanel";
+import ImportarLetterboxd from "./components/ImportarLetterboxd";
 import SagasView from "./components/SagasView";
 import SagaSheet from "./components/SagaSheet";
 
@@ -93,6 +94,8 @@ export default function App({ preselectedUser }) {
   notifAbiertoRef.current = notifAbierto;
   const [nuevas, setNuevas] = useState(new Set());
   const [focoFicha, setFocoFicha] = useState(null);
+  const [recomendaciones, setRecomendaciones] = useState([]);
+  const [importando, setImportando] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   // Abrir "Agregar" ya con una película elegida (y cómo marcarla de entrada)
   const [agregarTmdbId, setAgregarTmdbId] = useState(null);
@@ -173,9 +176,10 @@ export default function App({ preselectedUser }) {
   }, [currentUser]);
 
   // Función para cargar todos los datos
-  async function fetchAll() {
+  // silencioso: recarga sin la pantalla de "Cargando" (p. ej. después de importar)
+  async function fetchAll({ silencioso = false } = {}) {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       setError(null);
 
       // Sólo lo necesario: nunca el PIN de los demás
@@ -193,6 +197,14 @@ export default function App({ preselectedUser }) {
 
       const { data: sagasData } = await supabase.from("sagas").select("id, nombre, coleccion_tmdb_id");
       setSagas(sagasData || []);
+
+      if (currentUser?.id) {
+        const { data: recos } = await supabase
+          .from("recomendaciones")
+          .select("id, pelicula_id, de_usuario, para_usuario, mensaje")
+          .or(`para_usuario.eq.${currentUser.id},de_usuario.eq.${currentUser.id}`);
+        setRecomendaciones(recos || []);
+      }
 
       let notifs = [];
       if (currentUser?.id) {
@@ -675,6 +687,33 @@ export default function App({ preselectedUser }) {
     return true;
   }
 
+  // Recomendar una película a otros del grupo (el aviso y el "Quiero verla" los hace la base)
+  async function recomendar(movieId, paraIds, mensaje) {
+    const filas = paraIds.map((para) => ({
+      pelicula_id: movieId,
+      de_usuario: currentUser.id,
+      para_usuario: para,
+      mensaje: mensaje || null,
+    }));
+    const { data, error } = await supabase
+      .from("recomendaciones")
+      .upsert(filas, { onConflict: "pelicula_id,de_usuario,para_usuario", ignoreDuplicates: true })
+      .select("id, pelicula_id, de_usuario, para_usuario, mensaje");
+    if (error) {
+      console.error("No se pudo recomendar:", error);
+      return false;
+    }
+    setRecomendaciones((prev) => [...prev, ...(data || [])]);
+    return true;
+  }
+
+  // Quién me recomendó cada película (para la ficha y la tarjeta)
+  const recibidasPorPelicula = useMemo(() => {
+    const m = {};
+    for (const r of recomendaciones) if (r.para_usuario === currentUser?.id) (m[r.pelicula_id] ||= []).push(r);
+    return m;
+  }, [recomendaciones, currentUser]);
+
   function irDesdeAviso(destino) {
     if (destino.tipo === "noche") {
       irA("quevemos");
@@ -725,6 +764,7 @@ export default function App({ preselectedUser }) {
         }}
         sinLeer={sinLeer}
         onOpenNotifs={abrirNotificaciones}
+        onImportar={() => setImportando(true)}
         seccion={seccion}
         irA={irA}
         onOpenProfile={abrirPerfil}
@@ -817,6 +857,7 @@ export default function App({ preselectedUser }) {
                 updateRating={updateRating}
                 toggleWatchlist={toggleWatchlist}
                 onOpen={abrir}
+                recomendadas={recibidasPorPelicula}
                 emptyMessage={
                   sinResultadosBusqueda ||
                   (filter === "watchlist" && !busqueda && !genero
@@ -835,6 +876,15 @@ export default function App({ preselectedUser }) {
       </main>
 
       <BottomNav seccion={seccion} irA={irA} />
+
+      <ImportarLetterboxd
+        open={importando}
+        onClose={() => setImportando(false)}
+        movies={movies}
+        currentUser={currentUser}
+        addMovie={addMovie}
+        onTerminado={() => fetchAll({ silencioso: true })}
+      />
 
       <NotificationsPanel
         open={notifAbierto}
@@ -902,6 +952,15 @@ export default function App({ preselectedUser }) {
         onOpenMovie={(m) => abrirFicha(m.id, { reemplazar: true })}
         onOpenProfile={abrirPerfil}
         onTmdbId={guardarTmdbId}
+        recibidas={fichaMovie ? recibidasPorPelicula[fichaMovie.id] || [] : []}
+        enviadas={
+          fichaMovie
+            ? recomendaciones
+                .filter((r) => r.pelicula_id === fichaMovie.id && r.de_usuario === currentUser?.id)
+                .map((r) => r.para_usuario)
+            : []
+        }
+        onRecomendar={recomendar}
         foco={focoFicha}
         onFocoUsado={() => setFocoFicha(null)}
         onDisponibilidad={disponibilidad.registrar}
