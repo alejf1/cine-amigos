@@ -162,6 +162,29 @@ function Aviso({ grupo, nuevo, movies, userNames, colorDe, onIr }) {
         </>
       );
       break;
+    case "recomendacion":
+      izquierda = <Avatar nombre={userNames[n.origin_usuario_id]} color={colorDe(n.origin_usuario_id)} />;
+      texto = (
+        <>
+          <T>{quienes}</T> te {grupo.items.length > 1 ? "recomendaron" : "recomendó"} <T>{titulo(n)}</T>
+        </>
+      );
+      extra = n.datos?.mensaje ? <span className="block mt-1 text-sm text-gray-600 line-clamp-2">«{n.datos.mensaje}»</span> : null;
+      break;
+    case "recomendacion_vista":
+      izquierda = <Avatar nombre={userNames[n.origin_usuario_id]} color={colorDe(n.origin_usuario_id)} />;
+      texto = (
+        <>
+          <T>{quienes}</T> vio <T>{titulo(n)}</T>, que le recomendaste
+        </>
+      );
+      extra = (
+        <span className="mt-1 inline-flex items-center gap-0.5 text-xs text-gray-600">
+          Le puso {n.datos?.rating}
+          <StarIcon className="w-3.5 h-3.5 text-yellow-400" aria-label="estrellas" />
+        </span>
+      );
+      break;
     case "llego_a_plataforma":
       izquierda = <Icono Icon={TvIcon} clase="bg-blue-50 text-blue-700" />;
       texto = (

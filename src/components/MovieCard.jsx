@@ -16,6 +16,7 @@ export default function MovieCard({
   updateRating,
   toggleWatchlist,
   onOpen,
+  recomendadaPor = [], // nombres de quienes me la recomendaron
 }) {
   const uploaderName = movie.agregado_por ? userNames[movie.agregado_por] : null;
   const vistasCount = (movie.vistas || []).filter((v) => v.estado === "vista").length;
@@ -84,6 +85,11 @@ export default function MovieCard({
         {!rankPosition && esNueva && (
           <span className="pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-full bg-red-600 text-white text-[11px] font-semibold shadow">
             Nueva
+          </span>
+        )}
+        {recomendadaPor.length > 0 && vistaUsuario !== "vista" && (
+          <span className="pointer-events-none absolute bottom-2 left-2 right-2 truncate px-2 py-1 rounded-full bg-pink-700 text-white text-[11px] font-semibold shadow">
+            💌 Te la recomendó {recomendadaPor.join(" y ")}
           </span>
         )}
 

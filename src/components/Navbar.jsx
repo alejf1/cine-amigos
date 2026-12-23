@@ -1,5 +1,5 @@
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { PlusIcon, BellIcon, PowerIcon, SunIcon, MoonIcon, ComputerDesktopIcon, CheckIcon, UserCircleIcon } from "@heroicons/react/24/outline";
+import { PlusIcon, BellIcon, PowerIcon, SunIcon, MoonIcon, ComputerDesktopIcon, CheckIcon, UserCircleIcon, ArrowDownTrayIcon } from "@heroicons/react/24/outline";
 import { useTheme } from "../hooks/useTheme";
 import { SectionTabs } from "./SectionNav";
 
@@ -8,7 +8,7 @@ function cerrarSesion() {
   window.location.reload();
 }
 
-export default function Navbar({ currentUser, onOpenAdd, sinLeer = 0, onOpenNotifs, seccion, irA, onOpenProfile }) {
+export default function Navbar({ currentUser, onOpenAdd, sinLeer = 0, onOpenNotifs, seccion, irA, onOpenProfile, onImportar }) {
   const inicial = currentUser?.nombre?.charAt(0)?.toUpperCase() || "?";
   const { preferencia, elegir } = useTheme();
   const temas = [
@@ -77,6 +77,16 @@ export default function Navbar({ currentUser, onOpenAdd, sinLeer = 0, onOpenNoti
                   <UserCircleIcon className="w-5 h-5" /> Mi perfil y diario
                 </button>
               </MenuItem>
+              {onImportar && (
+                <MenuItem>
+                  <button
+                    onClick={onImportar}
+                    className="w-full flex items-center gap-2 px-4 py-3 text-sm text-gray-700 data-[focus]:bg-gray-100 border-b"
+                  >
+                    <ArrowDownTrayIcon className="w-5 h-5" /> Importar desde Letterboxd
+                  </button>
+                </MenuItem>
+              )}
               <div className="px-4 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Tema</div>
               {temas.map((t) => (
                 <MenuItem key={t.id}>

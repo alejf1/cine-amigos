@@ -7,6 +7,7 @@ export const TIPOS_AVISO = [
   { clave: "reacciones", titulo: "Reacciones", detalle: "Cuando reaccionan a un comentario tuyo." },
   { clave: "puntuaciones", titulo: "Puntuaciones", detalle: "Cuando puntúan una película que subiste vos." },
   { clave: "noches", titulo: "Noche de cine", detalle: "Cuando se arma una votación y cuando se cierra." },
+  { clave: "recomendaciones", titulo: "Recomendaciones", detalle: "Cuando te recomiendan una película y cuando ven una que recomendaste." },
   { clave: "plataformas", titulo: "Llegó a tus plataformas", detalle: "Cuando algo de tu Quiero verla aparece en una de tus plataformas o gratis." },
 ];
 
