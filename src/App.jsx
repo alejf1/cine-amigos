@@ -25,6 +25,7 @@ import useDisponibilidad from "./hooks/useDisponibilidad";
 import MisPlataformas from "./components/MisPlataformas";
 import NotificationsPanel from "./components/NotificationsPanel";
 import ImportarLetterboxd from "./components/ImportarLetterboxd";
+import AdminUsuarios from "./components/AdminUsuarios";
 import SagasView from "./components/SagasView";
 import SagaSheet from "./components/SagaSheet";
 
@@ -96,6 +97,8 @@ export default function App({ preselectedUser }) {
   const [focoFicha, setFocoFicha] = useState(null);
   const [recomendaciones, setRecomendaciones] = useState([]);
   const [importando, setImportando] = useState(false);
+  const [adminAbierto, setAdminAbierto] = useState(false);
+  const esAdmin = !!users.find((u) => u.id === currentUser?.id)?.es_admin;
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   // Abrir "Agregar" ya con una película elegida (y cómo marcarla de entrada)
   const [agregarTmdbId, setAgregarTmdbId] = useState(null);
@@ -185,7 +188,7 @@ export default function App({ preselectedUser }) {
       // Sólo lo necesario: nunca el PIN de los demás
       const { data: usuarios, error: userError } = await supabase
         .from("usuarios")
-        .select("id, nombre, avatar, plataformas, avisos_off")
+        .select("id, nombre, avatar, plataformas, avisos_off, es_admin")
         .order("nombre");
       if (userError) throw userError;
 
@@ -765,6 +768,7 @@ export default function App({ preselectedUser }) {
         sinLeer={sinLeer}
         onOpenNotifs={abrirNotificaciones}
         onImportar={() => setImportando(true)}
+        onAdministrar={esAdmin ? () => setAdminAbierto(true) : null}
         seccion={seccion}
         irA={irA}
         onOpenProfile={abrirPerfil}
@@ -876,6 +880,24 @@ export default function App({ preselectedUser }) {
       </main>
 
       <BottomNav seccion={seccion} irA={irA} />
+
+      {esAdmin && (
+        <AdminUsuarios
+          open={adminAbierto}
+          onClose={() => setAdminAbierto(false)}
+          admin={currentUser}
+          onCambio={() => fetchAll({ silencioso: true })}
+          onPropioPin={(pin) => {
+            const nuevo = { ...currentUser, pin };
+            setCurrentUser(nuevo);
+            try {
+              localStorage.setItem("authUser", JSON.stringify(nuevo));
+            } catch {
+              /* sin almacenamiento */
+            }
+          }}
+        />
+      )}
 
       <ImportarLetterboxd
         open={importando}
