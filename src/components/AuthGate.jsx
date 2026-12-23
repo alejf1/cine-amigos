@@ -176,6 +176,23 @@ export default function AuthGate({ children }) {
     }
   }, [usuario, bienvenida]);
 
+  // Si el perfil guardado ya no existe (lo eliminó el administrador), se vuelve a pedir el PIN
+  useEffect(() => {
+    if (!usuario?.id) return;
+    supabase
+      .from("usuarios")
+      .select("id")
+      .eq("id", usuario.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!error && !data) {
+          localStorage.removeItem("authUser");
+          setUsuario(null);
+        }
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al abrir la app
+  }, []);
+
   // Pósters del grupo para el fondo
   useEffect(() => {
     if (usuario) return;

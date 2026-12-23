@@ -1,5 +1,5 @@
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { PlusIcon, BellIcon, PowerIcon, SunIcon, MoonIcon, ComputerDesktopIcon, CheckIcon, UserCircleIcon, ArrowDownTrayIcon } from "@heroicons/react/24/outline";
+import { PlusIcon, BellIcon, PowerIcon, SunIcon, MoonIcon, ComputerDesktopIcon, CheckIcon, UserCircleIcon, ArrowDownTrayIcon, ShieldCheckIcon } from "@heroicons/react/24/outline";
 import { useTheme } from "../hooks/useTheme";
 import { SectionTabs } from "./SectionNav";
 
@@ -8,7 +8,7 @@ function cerrarSesion() {
   window.location.reload();
 }
 
-export default function Navbar({ currentUser, onOpenAdd, sinLeer = 0, onOpenNotifs, seccion, irA, onOpenProfile, onImportar }) {
+export default function Navbar({ currentUser, onOpenAdd, sinLeer = 0, onOpenNotifs, seccion, irA, onOpenProfile, onImportar, onAdministrar }) {
   const inicial = currentUser?.nombre?.charAt(0)?.toUpperCase() || "?";
   const { preferencia, elegir } = useTheme();
   const temas = [
@@ -77,6 +77,16 @@ export default function Navbar({ currentUser, onOpenAdd, sinLeer = 0, onOpenNoti
                   <UserCircleIcon className="w-5 h-5" /> Mi perfil y diario
                 </button>
               </MenuItem>
+              {onAdministrar && (
+                <MenuItem>
+                  <button
+                    onClick={onAdministrar}
+                    className="w-full flex items-center gap-2 px-4 py-3 text-sm text-gray-700 data-[focus]:bg-gray-100 border-b"
+                  >
+                    <ShieldCheckIcon className="w-5 h-5" /> Administrar perfiles
+                  </button>
+                </MenuItem>
+              )}
               {onImportar && (
                 <MenuItem>
                   <button
