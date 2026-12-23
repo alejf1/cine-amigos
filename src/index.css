@@ -158,3 +158,24 @@
 @media (prefers-reduced-motion: reduce) {
   .ingreso-columna, .ingreso-proyector, .ingreso-claqueta-palo, .ingreso-sube, .ingreso-pop, .ingreso-punto, .ingreso-tiembla { animation: none; }
 }
+
+/* Puntuar con animación */
+@keyframes estrella-pop-k { 50% { transform: scale(1.4) rotate(-8deg); } }
+.estrella-pop { animation: estrella-pop-k 0.3s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes estrella-tiembla-k { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.estrella-tiembla { animation: estrella-tiembla-k 0.45s ease-in-out; }
+@keyframes estrella-confeti-k {
+  from { transform: translate(0, 0) rotate(0); opacity: 1; }
+  to { transform: translate(var(--dx), var(--dy)) rotate(var(--giro)); opacity: 0; }
+}
+.estrella-confeti { animation: estrella-confeti-k ease-out forwards; }
+@keyframes estrella-mensaje-k {
+  0% { opacity: 0; transform: translateY(6px) scale(0.9); }
+  15% { opacity: 1; transform: none; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.estrella-mensaje { animation: estrella-mensaje-k 1.8s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .estrella-pop, .estrella-tiembla, .estrella-mensaje { animation: none; }
+}
