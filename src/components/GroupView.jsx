@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { StarIcon } from "@heroicons/react/24/solid";
 import Leaderboard from "./Leaderboard";
+import MundoCinefilo from "./MundoCinefilo";
 import MapaGrupo from "./MapaGrupo";
 import MiniPoster from "./MiniPoster";
 import { afinidadesDe, duoMasAfin, masPolemicas, exigencia, MIN_EN_COMUN } from "../lib/stats";
@@ -16,7 +17,8 @@ function Tarjeta({ titulo, subtitulo, children }) {
   );
 }
 
-export default function GroupView({ users, movies, currentUser, onOpen, onOpenProfile }) {
+export default function GroupView({ users, movies, currentUser, onOpen, onOpenProfile, progresoPaises, onAsegurarPaises }) {
+  const vistasGrupo = useMemo(() => movies.filter((m) => m.vistas?.some((v) => v.estado === "vista")), [movies]);
   const mias = useMemo(() => afinidadesDe(currentUser.id, users, movies), [currentUser.id, users, movies]);
   const duo = useMemo(() => duoMasAfin(users, movies), [users, movies]);
   const polemicas = useMemo(() => masPolemicas(movies, 5), [movies]);
@@ -30,6 +32,17 @@ export default function GroupView({ users, movies, currentUser, onOpen, onOpenPr
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
+        <div className="md:col-span-2">
+          <MundoCinefilo
+            titulo="El mundo en películas"
+            subtitulo="De qué países son las películas que vio el grupo. Tocá un país para ver cuáles son."
+            movies={vistasGrupo}
+            sujeto="vio el grupo"
+            onOpen={onOpen}
+            progreso={progresoPaises}
+            onAsegurar={onAsegurarPaises}
+          />
+        </div>
         <MapaGrupo users={users} movies={movies} currentUser={currentUser} onOpenProfile={onOpenProfile} />
         <Leaderboard users={users} movies={movies} onOpenProfile={onOpenProfile} />
 

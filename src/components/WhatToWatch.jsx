@@ -236,7 +236,7 @@ export default function WhatToWatch({
                   {lista.length >= 3 && (
                     <button
                       onClick={() => setRuleta(true)}
-                      className="col-span-2 min-h-[44px] rounded-md border-2 border-red-600 text-red-700 text-sm font-semibold hover:bg-red-50 flex items-center justify-center gap-1.5"
+                      className="col-span-2 min-h-[44px] rounded-md border-2 border-red-600 text-red-700 text-sm font-semibold hover:bg-red-50 dark:hover:bg-[#3b1023] flex items-center justify-center gap-1.5"
                     >
                       <SparklesIcon className="w-5 h-5" /> Que decida la ruleta
                     </button>
