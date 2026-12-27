@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
 import Navbar from "./components/Navbar";
 import { BottomNav } from "./components/SectionNav";
@@ -28,6 +28,7 @@ import ImportarLetterboxd from "./components/ImportarLetterboxd";
 import AdminUsuarios from "./components/AdminUsuarios";
 import SagasView from "./components/SagasView";
 import SagaSheet from "./components/SagaSheet";
+import { completarPaises } from "./lib/paises";
 
 const MIN_VOTOS_RANKING = 2;
 
@@ -249,6 +250,19 @@ export default function App({ preselectedUser }) {
   const [usarDisponibilidad, setUsarDisponibilidad] = useState(false);
   const misPlataformas = users.find((u) => u.id === currentUser?.id)?.plataformas || [];
   const disponibilidad = useDisponibilidad(movies, usarDisponibilidad, (movieId, id) => guardarTmdbId(movieId, id));
+
+  // Mapa cinéfilo: completa (una sola vez por película) los países que falten
+  const [progresoPaises, setProgresoPaises] = useState(null);
+  const moviesParaPaises = useRef(movies);
+  moviesParaPaises.current = movies;
+  const asegurarPaises = useCallback(() => {
+    if (!moviesParaPaises.current.length) return;
+    completarPaises(moviesParaPaises.current, {
+      onProgreso: setProgresoPaises,
+      onPelicula: (id, cambios) => setMovies((prev) => prev.map((m) => (m.id === id ? { ...m, ...cambios } : m))),
+    });
+  }, []);
+  const hayMovies = movies.length > 0;
   function elegirPlataforma(valor) {
     setPlataforma(valor);
     if (valor) setUsarDisponibilidad(true);
@@ -425,6 +439,7 @@ export default function App({ preselectedUser }) {
         duracion: payload.duracion,
         director: payload.director,
         tmdb_id: payload.tmdbId || null,
+        paises: payload.paises || null,
       };
       const { data: movieData, error: movieError } = await supabase
         .from("peliculas")
@@ -788,6 +803,8 @@ export default function App({ preselectedUser }) {
             onOpen={abrir}
             onClose={cerrarPerfil}
             onOpenProfile={abrirPerfil}
+            progresoPaises={progresoPaises}
+            onAsegurarPaises={hayMovies ? asegurarPaises : undefined}
           />
         ) : seccion === "quevemos" ? (
           <WhatToWatch
@@ -806,7 +823,15 @@ export default function App({ preselectedUser }) {
                 }}
               />
         ) : seccion === "grupo" ? (
-          <GroupView users={users} movies={movies} currentUser={currentUser} onOpen={abrir} onOpenProfile={abrirPerfil} />
+          <GroupView
+            users={users}
+            movies={movies}
+            currentUser={currentUser}
+            onOpen={abrir}
+            onOpenProfile={abrirPerfil}
+            progresoPaises={progresoPaises}
+            onAsegurarPaises={hayMovies ? asegurarPaises : undefined}
+          />
         ) : seccion === "anio" ? (
           <YearInReview movies={movies} users={users} currentUser={currentUser} onOpen={abrir} />
         ) : (

@@ -128,6 +128,7 @@ export async function armarPelicula(tmdbId) {
     tmdbId,
     estreno: es.release_date || "",
     estrenada: !!es.release_date && es.release_date <= hoy,
+    paises: paisesDeDetalle(es),
     titulo: originalEsLatino ? original : tituloIntl,
     titulo_original: originalEsLatino ? null : original,
     anio: anioDe(es.release_date),
@@ -284,4 +285,17 @@ export async function identificarPorTitulo(nombre, anio) {
   };
   const r = (await probar({ language: "en-US", ...(anio ? { year: String(anio) } : {}) })) || (await probar({ language: "es-ES" }));
   return r ? { id: r.id, titulo: r.title, tituloOriginal: r.original_title, anio: anioDe(r.release_date) } : null;
+}
+
+/** Países de origen de una película según el detalle de TMDB (códigos de 2 letras). */
+export function paisesDeDetalle(d) {
+  const origen = Array.isArray(d?.origin_country) ? d.origin_country : [];
+  const lista = origen.length ? origen : (d?.production_countries || []).map((c) => c.iso_3166_1);
+  return [...new Set(lista.filter((c) => /^[A-Z]{2}$/.test(c)))];
+}
+
+/** Países de una película ya identificada en TMDB. */
+export async function paisesDe(tmdbId) {
+  const d = await tmdb(`/movie/${tmdbId}`, { language: "en-US" });
+  return paisesDeDetalle(d);
 }

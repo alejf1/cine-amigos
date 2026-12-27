@@ -3,8 +3,9 @@ import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { StarIcon } from "@heroicons/react/24/solid";
 import MiniPoster from "./MiniPoster";
 import CaraACara from "./CaraACara";
+import MundoCinefilo from "./MundoCinefilo";
 import { supabase } from "../supabaseClient";
-import { perfil, afinidad, afinidadesDe, leEncantaronYNoViste, diario, MIN_EN_COMUN } from "../lib/stats";
+import { vio, perfil, afinidad, afinidadesDe, leEncantaronYNoViste, diario, MIN_EN_COMUN } from "../lib/stats";
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
@@ -50,7 +51,7 @@ function Estrellas({ n }) {
 }
 
 /** Perfil de una persona del grupo: resumen y diario de películas. */
-export default function Profile({ user, users, movies, currentUser, onOpen, onClose, onOpenProfile }) {
+export default function Profile({ user, users, movies, currentUser, onOpen, onClose, onOpenProfile, progresoPaises, onAsegurarPaises }) {
   const [pestania, setPestania] = useState("resumen");
   const [comentarios, setComentarios] = useState([]);
   const [mostrarSinFecha, setMostrarSinFecha] = useState(false);
@@ -65,6 +66,7 @@ export default function Profile({ user, users, movies, currentUser, onOpen, onCl
     [esYo, user.id, currentUser.id, movies],
   );
   const afinidades = useMemo(() => (esYo ? afinidadesDe(user.id, users, movies) : []), [esYo, user.id, users, movies]);
+  const vistas = useMemo(() => movies.filter((m) => vio(m, user.id)), [movies, user.id]);
   const porId = useMemo(() => Object.fromEntries(movies.map((m) => [m.id, m])), [movies]);
 
   // Comentarios de esta persona (para "Últimos comentarios" y el diario)
@@ -251,6 +253,18 @@ export default function Profile({ user, users, movies, currentUser, onOpen, onCl
                 </ul>
               )}
             </Bloque>
+
+            <div className="md:col-span-2">
+              <MundoCinefilo
+                titulo={esYo ? "Tu mapa cinéfilo" : `El mapa cinéfilo de ${user.nombre}`}
+                subtitulo="De qué países son las películas vistas. Tocá un país para ver cuáles son."
+                movies={vistas}
+                sujeto={esYo ? "viste" : "vio"}
+                onOpen={onOpen}
+                progreso={progresoPaises}
+                onAsegurar={onAsegurarPaises}
+              />
+            </div>
 
             <Bloque titulo="Últimos comentarios">
               {comentarios.length === 0 ? (

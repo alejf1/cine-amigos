@@ -75,7 +75,7 @@ async function tmdb(path, params = {}) {
  * Sólo acepta un resultado con el mismo título (principal u original) y el año a ±1,
  * para no mostrar plataformas de otra película con nombre parecido.
  */
-async function identificar(movie) {
+export async function identificar(movie) {
   const titulos = [movie.titulo_original, movie.titulo].filter(Boolean);
   for (const t of titulos) {
     const params = { query: t, language: "es-ES" };
