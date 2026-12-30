@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import {
   XMarkIcon,
@@ -214,6 +214,7 @@ export default function MovieDetail({
                       <p className="text-sm text-[#e5e7eb] mt-0.5" title="Título original">{movie.titulo_original}</p>
                     )}
                     {meta && <p className="text-sm text-[#e5e7eb] mt-1">{meta}</p>}
+                    {movie.sinopsis && <SinopsisPortada texto={movie.sinopsis} />}
                   </div>
                 </div>
               </div>
@@ -380,11 +381,14 @@ export default function MovieDetail({
 
                 {/* Sinopsis y tráiler */}
                 <section>
-                  <h3 className="font-semibold mb-1">Sinopsis</h3>
-                  <p className="text-sm text-gray-700 leading-relaxed">
-                    {movie.sinopsis || "Sin sinopsis disponible."}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  {/* En pantallas grandes la sinopsis ya está en el encabezado */}
+                  <div className={movie.sinopsis ? "md:hidden" : ""}>
+                    <h3 className="font-semibold mb-1">Sinopsis</h3>
+                    <p className="text-sm text-gray-700 leading-relaxed">
+                      {movie.sinopsis || "Sin sinopsis disponible."}
+                    </p>
+                  </div>
+                  <div className={`mt-3 ${movie.sinopsis ? "md:mt-0" : ""} flex flex-wrap gap-2`}>
                     <Trailer tmdbId={movie.tmdb_id} titulo={movie.titulo_original || movie.titulo} anio={movie.anio} />
                     {onRecomendar && users.length > 1 && (
                       <button
@@ -634,3 +638,39 @@ function Recomendacion({ movie, recomendada, destacada, enLista, onOpen, onQuier
     </div>
   );
 }
+
+/** Sinopsis en el encabezado (sólo en pantallas grandes): hasta 5 renglones, con "Leer más" si no entra. */
+function SinopsisPortada({ texto }) {
+  const ref = useRef(null);
+  const [abierta, setAbierta] = useState(false);
+  const [corta, setCorta] = useState(false);
+  useLayoutEffect(() => {
+    setAbierta(false);
+  }, [texto]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || abierta) return;
+    const medir = () => setCorta(el.scrollHeight > el.clientHeight + 1);
+    medir();
+    const obs = new ResizeObserver(medir);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [texto, abierta]);
+  return (
+    <div className="hidden md:block mt-3 max-w-prose [text-shadow:none]">
+      <p ref={ref} className={`text-sm leading-relaxed text-[#e5e7eb] ${abierta ? "" : "line-clamp-5"}`}>
+        {texto}
+      </p>
+      {(corta || abierta) && (
+        <button
+          onClick={() => setAbierta((v) => !v)}
+          aria-expanded={abierta}
+          className="mt-1 min-h-[32px] text-sm font-semibold text-[#fff] underline underline-offset-2 hover:text-[#e5e7eb]"
+        >
+          {abierta ? "Leer menos" : "Leer más"}
+        </button>
+      )}
+    </div>
+  );
+}
+
